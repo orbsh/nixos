@@ -81,10 +81,13 @@ in {
         };
 
         # Nix store 文件 mtime 固定，Rime 可能因此跳过 custom.yaml 重建；
-        # 删除已编译 schema，让下一次 Rime 部署强制读取最新补丁。
+        # 删除该 schema 的全部编译产物，让下一次 Rime 部署完整重建。
+        # 只删 .schema.yaml 不够：部署若被打断（bin 已写、schema 未写），rime 会按
+        # 「bin 比源新」判定无需重建，session 缺编译后的 schema 就一直打不出中文，
+        # 而 fcitx5-remote 仍报 im=rime / state=2（看不见的坏状态）。
         home.activation.rimeWubiSchemaRebuild =
           lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-            ${pkgs.coreutils}/bin/rm -f "$HOME/.local/share/fcitx5/rime/build/wubi86_fg.schema.yaml" "$HOME/.local/share/fcitx5/rime/build/wubi86_fg_pinyin.schema.yaml"
+            ${pkgs.coreutils}/bin/rm -f "$HOME/.local/share/fcitx5/rime/build"/wubi86_fg.* "$HOME/.local/share/fcitx5/rime/build"/wubi86_fg_pinyin.*
           '';
       };
     })
