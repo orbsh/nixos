@@ -16,7 +16,7 @@
     ./units/gc.nix
     ./units/users.nix
     ./units/network.nix
-    ./units/extra.nix
+    ./units/misc.nix
     ./units/container.nix
     ./units/nushell.nix
     ./units/systemd-compliance.nix

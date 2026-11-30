@@ -1,8 +1,11 @@
+# 杂项工具：从 base.nix 拆分出来的一堆互不同类的补充工具——终端增强、通用编辑器、
+# 诊断、网络、文件处理、监控。由 system/core.nix 引入 = 每个 host 都有；
+# 层级意义上的 extra 是 system/extra.nix，与这个单元无关。
 { pkgs, ... }: {
   # moli：面向 agent 的 headless 浏览器，全 host 基础工具
   imports = [./moli.nix];
 
-  # ── 额外工具（从 base.nix 拆分） ──────────────────────
+  # ── 工具 ─────────────────────────────────────────────
   environment.systemPackages = with pkgs; [
     # 终端增强
     glow        # markdown 渲染
