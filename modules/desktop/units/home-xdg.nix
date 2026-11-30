@@ -5,8 +5,8 @@ let
   # 媒体播放器
   mediaPlayer = "mpv.desktop";
 
-  # 归档管理器
-  archiver = "io.github.peazip.PeaZip.desktop";
+  # 归档管理器（KF6 的 desktop id 是反向域名）
+  archiver = "org.kde.ark.desktop";
 
   # 图像查看器
   imageViewers = "org.nomacs.ImageLounge.desktop";
@@ -102,19 +102,37 @@ in
         "x-scheme-handler/https"= browser;
         "x-scheme-handler/mailto" = browser;
 
-        # 归档文件
-        "application/zip"       = archiver;
-        "application/x-tar"     = archiver;
-        "application/x-rar"     = archiver;
-        "application/x-7z-compressed" = archiver;
-        "application/x-xz"      = archiver;
-        "application/x-bzip2"   = archiver;
-        "application/x-gzip"    = archiver;
-        "application/x-lzma"    = archiver;
-        "application/x-lz4"     = archiver;
-        "application/x-lzo"     = archiver;
-        "application/x-zstd"    = archiver;
-        "application/rar"       = archiver;
+        # 归档文件。类型名取 shared-mime-info 实际产出的（.tar.gz 是 x-compressed-tar、
+        # .gz 是 application/gzip，老的 x-* 名同时保留以覆盖旧文件）；x- 前缀的 tar 变体
+        # 各自是独立类型，漏一个就双击无动作。清单对齐 Ark 声明的格式，.deb/.rpm/.iso/
+        # appimage 归各自应用，不放这里。
+        # 容器
+        "application/zip"                     = archiver;
+        "application/x-tar"                   = archiver;
+        "application/x-compressed-tar"        = archiver;
+        "application/x-bzip-compressed-tar"   = archiver;
+        "application/x-bzip2-compressed-tar"  = archiver;
+        "application/x-xz-compressed-tar"     = archiver;
+        "application/x-lzma-compressed-tar"   = archiver;
+        "application/x-lz4-compressed-tar"    = archiver;
+        "application/x-lzip-compressed-tar"   = archiver;
+        "application/x-zstd-compressed-tar"   = archiver;
+        "application/x-tarz"                  = archiver;
+        "application/x-7z-compressed"         = archiver;
+        "application/vnd.rar"                 = archiver;
+        "application/x-rar"                   = archiver;
+        "application/x-archive"               = archiver;
+
+        # 单文件压缩（Ark 解压出原文件）
+        "application/gzip"                    = archiver;
+        "application/x-gzip"                  = archiver;
+        "application/x-bzip2"                 = archiver;
+        "application/x-bzip"                  = archiver;
+        "application/x-xz"                    = archiver;
+        "application/x-lzma"                  = archiver;
+        "application/x-lz4"                   = archiver;
+        "application/x-lzip"                  = archiver;
+        "application/zstd"                    = archiver;
       };
     };
   };
