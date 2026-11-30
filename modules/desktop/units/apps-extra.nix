@@ -3,6 +3,7 @@
     ./vivaldi.nix          # 浏览器：Vivaldi + Chromium + 缩放修复
     ./blender.nix          # Blender：官方包，不带插件管理
     ./rustdesk.nix         # 远程桌面：GitHub 预编译二进制
+    ./kde-qt-theme.nix     # KDE/Qt 配色：Dolphin 等 Qt 应用（跟随 desktop.theme）
   ];
 
   environment.systemPackages = with pkgs; [
@@ -11,7 +12,7 @@
     #smplayer
 
     # 创作
-    # krita
+    krita           # 数字绘画（KDE 应用，但 nixpkgs 只提供顶层属性，不在 kdePackages 子集里）
     # blender
 
     # 阅读
@@ -19,17 +20,18 @@
     # gtk2 dependency is unused since 9.4.0: nixpkgs commit 133a1659 removes it, but the
     # pinned nixos-unstable rev predates it. Drop this override once the pin includes that commit.
     onlyoffice-desktopeditors
-    zathura         # PDF 阅读
+    kdePackages.okular   # PDF 注释/表单
     foliate         # 电子书阅读
 
     # 文件管理 / GUI 编辑器（临时应急；主编辑器 nvim）
     kdePackages.dolphin
+    kdePackages.ark        # 压缩包管理
+    kdePackages.filelight  # 磁盘占用
     zed-editor
 
     # 工具
     yt-dlp        # 视频/音频下载器
     ddgr          # DuckDuckGo 命令行搜索
-    rofi          # 应用启动器（原生支持 Wayland，rofi-wayland 已并入本包）
 
     # 浏览器
     #firefox
