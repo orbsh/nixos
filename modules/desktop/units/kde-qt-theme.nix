@@ -1,7 +1,8 @@
 # KDE/Qt 主题单元：Dolphin 等 Qt/KDE 应用跟随 config.desktop.theme。
-# 配色数据在 assets/themes.nix，本单元只负责把 theme.kde 落成两个用户文件：
+# 配色数据在 assets/themes.nix。本单元是 ~/.config/kdeglobals 的唯一写入者，落两个用户文件：
 #   ~/.local/share/color-schemes/<scheme>.colors  KDE 语义色（视图底/交替行/选中/焦点）
 #   ~/.config/kdeglobals                          选方案 + 控件风格 + 图标主题
+#                                                 + [General] 中只有该文件能承载的键（终端程序）
 # 链路：plasma-integration 提供 kde 平台主题（Qt 应用从 kdeglobals 取调色板/字体/图标），
 #       breeze 提供控件风格插件。
 # 不用 Kvantum：它的皮肤只能整套换（nixpkgs 只有 gruvbox 的），底色写死在 svg 里，
@@ -106,6 +107,12 @@ in {
       text = ''
         [General]
         ColorScheme=${theme.kde.scheme}
+
+        # Dolphin 的「Open Terminal Here」由 kio 的 KTerminalLauncherJob 起终端，它读这一项
+        # （kdeglobals [General] TerminalApplication，值是 exec 串，不是 desktop id），
+        # 拼成 "<exec> -e <cmd>" 并把工作目录设在进程 cwd 上。留空则依次回落到 konsole/xterm，
+        # 两者都没装时该动作报「No terminal emulator found」。alacritty 支持 -e。
+        TerminalApplication=alacritty
 
         [KDE]
         widgetStyle=breeze

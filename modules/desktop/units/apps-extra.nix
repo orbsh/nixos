@@ -26,7 +26,6 @@
     # 文件管理 / GUI 编辑器（临时应急；主编辑器 nvim）
     kdePackages.dolphin
     kdePackages.ark        # 压缩包管理（默认关联）
-    peazip                 # 压缩包管理（对照用，选型定下来后删其一）
     kdePackages.filelight  # 磁盘占用
     zed-editor
 
