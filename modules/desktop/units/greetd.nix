@@ -14,7 +14,10 @@
         user = "greeter";
         # --remember 的状态写在 /var/cache/tuigreet，nixpkgs 的 greetd 模块
         # 已经用 tmpfiles 建好（greeter:greeter），不用自己加。
+        # --background matrix：登录屏默认背景 = matrix 数字雨（绿字三色带用 tuigreet 内建默认），
+        # 需要关掉或换效果时在登录屏按 F4 选（runtime 切换，不退登录屏）。
         command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --asterisks"
+          + " --background matrix"
           + " --power-shutdown '${pkgs.systemd}/bin/systemctl poweroff'"
           + " --power-reboot '${pkgs.systemd}/bin/systemctl reboot'"
           + " --cmd ${pkgs.niri}/bin/niri-session";

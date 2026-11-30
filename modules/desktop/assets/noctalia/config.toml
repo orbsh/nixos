@@ -27,6 +27,11 @@ enabled   = true
 fill_mode = "crop"
 directory = "~/Pictures/wallpaper"
 
+# 锁屏转场：池子里每支都会被随机挑中，只留 zoom（画面整体放大 15% 同时淡入/淡出），
+# 其余 11 支就都不再出现。duration 用内置默认 1500ms，边羽化用 edge_smoothness 默认 0.3。
+[lockscreen]
+transition = [ "zoom" ]
+
 [shell.panel]
 # 1.5px：1px 在圆角弧线处会被抗锯齿吃成断续的毛边，1.5 起弧线才连贯
 borders      = true
