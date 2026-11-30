@@ -64,6 +64,28 @@
         "url": "https://github.com/nix-community/home-manager"
       }
     },
+    "moonbit-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "treefmt-nix": "treefmt-nix"
+      },
+      "locked": {
+        "lastModified": 1795946433,
+        "narHash": "sha256-kN+vW2nw3KOwLcs8Ps20+hNMtuv5HUC2MqGXpgI3NKE=",
+        "ref": "refs/heads/master",
+        "rev": "4dc3ac4a7c900e9572447c0bb47dc24ed83550e7",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/moonbit-community/moonbit-overlay"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/moonbit-community/moonbit-overlay"
+      }
+    },
     "my-emacs-config": {
       "locked": {
         "lastModified": 1782545812,
@@ -179,7 +201,7 @@
         "nixpkgs": [
           "nixpkgs"
         ],
-        "treefmt-nix": "treefmt-nix"
+        "treefmt-nix": "treefmt-nix_2"
       },
       "locked": {
         "lastModified": 1795590784,
@@ -258,6 +280,7 @@
       "inputs": {
         "disko": "disko",
         "home-manager": "home-manager",
+        "moonbit-overlay": "moonbit-overlay",
         "my-emacs-config": "my-emacs-config",
         "my-mudra-config": "my-mudra-config",
         "my-nushell-config": "my-nushell-config",
@@ -289,6 +312,27 @@
       }
     },
     "treefmt-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "moonbit-overlay",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795173499,
+        "narHash": "sha256-J8IYl3oEdctyvBgWr+/L01MY5Xm0TU4WXwZDccN5jjk=",
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "rev": "a0a97e31a897a3537eea5c49df4f8adaa83b3b37",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "treefmt-nix_2": {
       "inputs": {
         "nixpkgs": [
           "nixos-anywhere",
