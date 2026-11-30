@@ -1,5 +1,5 @@
-# 基础桌面预设：层级根（桌面骨架 + 输入法/字体/无障碍 + 基础 HM 配置）
-# standard/full 在此基础层叠加：standard = base + apps-extra + rime；full = standard + apps-im + laptop + networkmanager + mudra
+# 核心桌面预设：层级根（桌面骨架 + 输入法/字体/无障碍 + 基础 HM 配置）
+# extra/full 在此层叠加：extra = core + apps-extra + rime；full = extra + apps-im + laptop + networkmanager + mudra
 { pkgs, user, theme, ... }: {
   imports = [
     ./units/theme.nix             # 主题选择（desktop.theme → _module.args.theme）
@@ -11,7 +11,6 @@
     ./units/accessibility.nix
     # ./units/qutebrowser.nix      # 已弃用（2026-11-12）：nixpkgs 标记 qutebrowser-3.7.0 为 insecure（eMudhra 中间证书事件，QtWebEngine 不检查吊销）；模块归档在 modules/legacy/desktop/units/qutebrowser.nix
     ./units/rbw.nix
-    ./units/kde-qt-theme.nix     # KDE/Qt 配色：Dolphin 等 Qt 应用（跟随 desktop.theme）
     ./units/herdr-prebuilt.nix   # herdr 官方二进制 overlay（声明 herdr.prebuilt 选项）
   ];
 

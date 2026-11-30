@@ -58,7 +58,7 @@ config = {
 
 #### 3. kubelet resolv.conf 动态决定
 
-`modules/k8s/k8s-common.nix`：
+`modules/k8s/k8s-core.nix`：
 
 ```nix
 environment.etc."kubelet-resolv.conf".text =
@@ -113,7 +113,7 @@ Pod 查询外部域名
 ### 后果
 
 - `libs/nixos-builder.nix` 不再硬编码 `networking.nameservers`（由模块自己决定）
-- `modules/k8s/k8s-addons.nix` 和 `modules/k8s/k8s-common.nix` 通过函数参数获取 `publicDnsServers`
+- `modules/k8s/k8s-addons.nix` 和 `modules/k8s/k8s-core.nix` 通过函数参数获取 `publicDnsServers`
 - 新增 K8s 节点自动继承 DNS 配置，无需手动设置
 - `modules/services/coredns.nix` 从 `modules/k8s/` 移至 `modules/services/`（与 K8s 无关）
 
@@ -121,6 +121,6 @@ Pod 查询外部域名
 
 - `flake.nix` — `commonArgs.publicDnsServers`
 - `modules/services/coredns.nix` — 宿主机 CoreDNS（引入即启用）
-- `modules/k8s/k8s-common.nix` — kubelet `--resolv-conf`
+- `modules/k8s/k8s-core.nix` — kubelet `--resolv-conf`
 - `modules/k8s/k8s-addons.nix` — CoreDNS patch 脚本
 - `modules/k8s/assets/patch-coredns.sh` — Corefile patch 逻辑

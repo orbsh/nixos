@@ -128,7 +128,7 @@ AI 排查链（自动化）:
    → 检查 CLUSTER_DNS_IP 是否与 kubelet clusterDns 一致
 
 3. OS 层: kubelet 配置
-   → k8s-common.nix 中 services.kubernetes.kubelet.clusterDns
+   → k8s-core.nix 中 services.kubernetes.kubelet.clusterDns
    → 确认值为 ["10.0.0.254"]
 
 4. CNI 层: Flannel cni0 网桥
@@ -136,7 +136,7 @@ AI 排查链（自动化）:
    → ip link show cni0 确认网桥存在
 
 5. TLS 层: API Server 证书
-   → k8s-common.nix extraSANs 是否包含 10.1.1.1
+   → k8s-core.nix extraSANs 是否包含 10.1.1.1
    → openssl x509 -in ... -text | grep "Subject Alternative Name"
 
 6. 变更历史: Git blame
@@ -163,7 +163,7 @@ AI 排查链（自动化）:
 
 AI 排查:
 1. 定位报错来源: CoreDNS kubernetes 插件连接 API Server
-2. 查找证书配置: k8s-common.nix → extraSANs
+2. 查找证书配置: k8s-core.nix → extraSANs
 3. 发现问题: extraSANs 缺少 "10.1.1.1"
 4. 生成修复: 添加 "10.1.1.1" 到 extraSANs
 5. 提供命令: sudo rm -f /var/lib/kubernetes/secrets/kube-apiserver*.pem && nixos-rebuild switch
@@ -222,7 +222,7 @@ AI 排查:
 ├── hosts/                       # 主机硬件配置
 ├── modules/
 │   ├── server/
-│   │   ├── k8s-common.nix       # K8s 基础（kubelet/证书/禁用 flannel）
+│   │   ├── k8s-core.nix       # K8s 基础（kubelet/证书/禁用 flannel）
 │   │   ├── k8s-addons.nix       # K8s Addons（Flannel/CoreDNS/RBAC 声明式部署）
 │   │   ├── k8s-control.nix      # 控制平面（apiserver/scheduler/controllerManager）
 │   │   ├── k8s-worker.nix       # 工作节点
@@ -263,7 +263,7 @@ nixos-rebuild switch \
 
 **现象**: Pod 无法解析 `*.svc.cluster.local`
 **原因**: `clusterDns` 和 `clusterDomain` 未配置
-**解决**: 在 k8s-common.nix 中添加：
+**解决**: 在 k8s-core.nix 中添加：
 ```nix
 services.kubernetes.kubelet = {
   clusterDns = [ "10.0.0.254" ];
@@ -301,7 +301,7 @@ gatewayApiCrdFile = pkgs.fetchurl {
 ```
 问题: NixOS services.kubernetes.flannel.enable=true 自动生成 11-flannel.conf
       → 创建 mynet 网桥，与 Flannel 官方 cni0 冲突
-解决: k8s-common.nix 中添加:
+解决: k8s-core.nix 中添加:
       services.kubernetes.flannel.enable = lib.mkForce false;
 ```
 
@@ -326,7 +326,7 @@ gatewayApiCrdFile = pkgs.fetchurl {
 ```
 问题: CoreDNS 通过 10.1.1.1:6443 访问 API Server，但证书不包含此 IP
       → x509: certificate is valid for 172.178.5.123, 10.0.0.1, 127.0.0.1, not 10.1.1.1
-解决: k8s-common.nix 中 extraSANs 添加 "10.1.1.1"
+解决: k8s-core.nix 中 extraSANs 添加 "10.1.1.1"
 注意: 修改后需删除旧证书触发重新生成:
       sudo rm -f /var/lib/kubernetes/secrets/kube-apiserver*.pem
       nixos-rebuild switch
@@ -437,7 +437,7 @@ kubectl delete pods -n kube-system --all --grace-period=0 --force
 
 **现象**: CoreDNS 日志报 `x509: certificate is valid for 172.178.5.123, 10.0.0.1, 127.0.0.1, not 10.1.1.1`
 **原因**: CoreDNS 通过 `KUBERNETES_SERVICE_HOST=10.1.1.1`（cni0 桥接 IP）连接 API Server，但 API Server 证书不包含此 IP
-**解决**: k8s-common.nix 中 `extraSANs` 添加 `"10.1.1.1"`
+**解决**: k8s-core.nix 中 `extraSANs` 添加 `"10.1.1.1"`
 **注意**: 证书更新后需重启 API Server：
 ```bash
 sudo systemctl restart kube-apiserver

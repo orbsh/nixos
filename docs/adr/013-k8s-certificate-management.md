@@ -105,7 +105,7 @@ EOF
 chmod 600 "$OUTPUT_PATH"
 ```
 
-`modules/k8s/k8s-common.nix`：
+`modules/k8s/k8s-core.nix`：
 
 ```nix
 # 添加 kubernetes 用户组
@@ -158,4 +158,4 @@ systemd.paths.generate-kubeconfig = {
 ### 相关文件
 
 - `modules/k8s/assets/generate-kubeconfig.sh` — kubeconfig 生成脚本
-- `modules/k8s/k8s-common.nix` — kubernetes 用户组 + systemd 服务/路径监控
+- `modules/k8s/k8s-core.nix` — kubernetes 用户组 + systemd 服务/路径监控

@@ -1,6 +1,6 @@
 { pkgs, lib, config, ... }: {
   imports = [
-    ./k8s-common.nix
+    ./k8s-core.nix
     ./k8s-addons.nix
     ./envoy-gateway.nix
     # ../legacy/k8s/istio-gateway.nix

@@ -1,4 +1,4 @@
-# Kubernetes 通用配置（CRI-O / Containerd 公共部分）
+# Kubernetes 核心配置（CRI-O / Containerd 公共部分）
 { pkgs, lib, config, cni0IP, user, publicDnsServers, ... }: {
   imports = [
     ../../modules/dev/server.nix

@@ -1,5 +1,5 @@
 { pkgs, lib, ... }: {
-  imports = [ ./k8s-common.nix ];
+  imports = [ ./k8s-core.nix ];
 
   # ── 工作节点角色 ───────────────────────────────────────
   # 设置角色为 node 启用 kubelet 和 kube-proxy
