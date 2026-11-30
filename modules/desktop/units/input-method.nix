@@ -40,10 +40,20 @@
     # 对象，退化为仅 XWayland 模式且不重试，relogin 后 Wayland 原生应用全部
     # 无法切输入法。改为显式服务：等 WAYLAND_DISPLAY 导入后启动，失败自动重启。
     # 启动归属 desktop-niri.target（de-session 纪律：组件不挂 graphical-session.target）。
-    home-manager.users.${user} = {
+    home-manager.users.${user} = { lib, ... }: {
       # profile 不收 HM 管控：它是 fcitx5 运行时状态文件（UI configtool 的
       # 输入法组修改落在这里），管控会在每次 switch 覆盖用户 UI 操作。
       # 退化残留问题由服务层唯一生命周期（下方显式 service）解决。
+      #
+      # config（主配置）相反，收编为声明式：它是策略不是状态——中英切换交给 rime 内部
+      # 的 Shift，fcitx5 只负责「常驻激活」，这套行为必须可复现。
+      # 用 activation 复制而不是 xdg.configFile 软链：这个文件同样会被 fcitx5/configtool
+      # 写回，软链到 store 会让保存静默失败；复制形态下 GUI 改动照常生效，
+      # 直到下次 switch 覆盖回仓库版本（assets/fcitx5/config）。
+      home.activation.fcitx5Config =
+        lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          ${pkgs.coreutils}/bin/install -Dm600 ${../assets/fcitx5/config} "$HOME/.config/fcitx5/config"
+        '';
 
       systemd.user.services.fcitx5 = {
         Unit = {

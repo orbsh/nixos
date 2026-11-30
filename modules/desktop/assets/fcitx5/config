@@ -1,0 +1,99 @@
+# fcitx5 主配置（声明式源；由 input-method.nix 在每次 switch 时复制到
+# ~/.config/fcitx5/config 并保持可写，见那里的 activation 说明）。
+#
+# 分工约定：
+#   中英切换 = rime 内部 Shift（ascii_mode），不经过 fcitx5 的输入法切换；
+#   fcitx5 自身常驻激活（ActiveByDefault=True），无需按键拉起。
+#   因此只保留 Control+space 作为应急切换，其余默认热键全部清空：
+#     Zenkaku_Hankaku / Hangul / Hangul_Hanja / Hangul_Romaja  日韩键盘专用键，本机键盘上没有
+#     Alt+space                                                会误触把 fcitx 关掉
+#     Super+space / Shift+Super+space                          切「输入法组」，本机只有一个组
+#
+# 若在 fcitx5 设置界面里改过东西，改动只在本机有效，下次 nh os switch 会被本文件覆盖——
+# 要长期生效就改这里。
+
+[Hotkey]
+# Enumerate when holding modifier of Toggle key
+EnumerateWithTriggerKeys=True
+# Enumerate Input Method Forward
+EnumerateForwardKeys=
+# Enumerate Input Method Backward
+EnumerateBackwardKeys=
+# Skip first input method while enumerating
+EnumerateSkipFirst=False
+# Time limit in milliseconds for triggering modifier key shortcuts
+ModifierOnlyKeyTimeout=250
+
+[Hotkey/TriggerKeys]
+0=Control+space
+
+# 下面三组默认是日韩键盘专用键（Hangul_Hanja / Hangul_Romaja / Hangul），清空
+[Hotkey/ActivateKeys]
+0=
+
+[Hotkey/DeactivateKeys]
+0=
+
+# 默认 Alt+space 切换激活态，误触概率高于用处，清空
+[Hotkey/AltTriggerKeys]
+0=
+
+# 默认 Super+space / Shift+Super+space 切输入法组；本机只有一个组（Default），清空
+[Hotkey/EnumerateGroupForwardKeys]
+0=
+
+[Hotkey/EnumerateGroupBackwardKeys]
+0=
+
+[Hotkey/PrevPage]
+0=Up
+
+[Hotkey/NextPage]
+0=Down
+
+[Hotkey/PrevCandidate]
+0=Shift+Tab
+
+[Hotkey/NextCandidate]
+0=Tab
+
+[Hotkey/TogglePreedit]
+0=Control+Alt+P
+
+[Behavior]
+# Activate input method by default
+# 常驻激活：新窗口/新启动直接进 rime，不必先按切换键
+ActiveByDefault=True
+# Reset state on Focus In
+resetStateWhenFocusIn=No
+# Share Input State
+# No = 每个窗口各自的激活态；中英本身由 rime 的 InputState=Program 管（见 rime.conf）
+ShareInputState=No
+# Show preedit in application
+PreeditEnabledByDefault=True
+# Show Input Method Information when switch input method
+ShowInputMethodInformation=True
+# Show Input Method Information when changing focus
+showInputMethodInformationWhenFocusIn=False
+# Show compact input method information
+CompactInputMethodInformation=True
+# Show first input method information
+ShowFirstInputMethodInformation=True
+# Default Candidates per page
+DefaultPageSize=5
+# Override XKB Option
+OverrideXkbOption=False
+# Custom XKB Option
+CustomXkbOption=
+# Force Enabled Addons
+EnabledAddons=
+# Force Disabled Addons
+DisabledAddons=
+# Preload input method to be used by default
+PreloadInputMethod=True
+# Allow input method in the password field
+AllowInputMethodForPassword=False
+# Show preedit text when typing password
+ShowPreeditForPassword=False
+# Interval of saving user data in minutes
+AutoSavePeriod=30
