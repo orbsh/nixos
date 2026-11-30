@@ -80,15 +80,17 @@ in {
             ../assets/rime/wubi86_fg_pinyin.custom.yaml;
         };
 
-        # Nix store 文件 mtime 固定，Rime 可能因此跳过 custom.yaml 重建；
-        # 删除该 schema 的全部编译产物，让下一次 Rime 部署完整重建。
-        # 只删 .schema.yaml 不够：部署若被打断（bin 已写、schema 未写），rime 会按
-        # 「bin 比源新」判定无需重建，session 缺编译后的 schema 就一直打不出中文，
-        # 而 fcitx5-remote 仍报 im=rime / state=2（看不见的坏状态）。
-        home.activation.rimeWubiSchemaRebuild =
-          lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-            ${pkgs.coreutils}/bin/rm -f "$HOME/.local/share/fcitx5/rime/build"/wubi86_fg.* "$HOME/.local/share/fcitx5/rime/build"/wubi86_fg_pinyin.*
-          '';
+        # 这里**不做**编译产物删除（曾经做过，是错的）。
+        # 事实链：rime 常驻进程监视 build/ 目录，激活期删掉 wubi86_fg.* 会触发它就地
+        # 重新部署；部署一旦在「bin 已写、schema.yaml 未写」处中断，rime 就按「bin 比
+        # 源新」认定无需重建，于是 session 缺编译后的 schema = 打不出中文，而
+        # fcitx5-remote 仍报 im=rime / state=2（静默坏状态）。2026-11-30 两次踩到。
+        # 现在改为不动运行中的编译产物：
+        #   - 新机器：build/ 本来就空，首次启动自然完整编译；
+        #   - localPath 模式：源是活文件，git pull 后 mtime 变化，rime 自己会重建；
+        #   - 万一产物残缺（bin 在、schema.yaml 缺），手工修：
+        #       rm -f ~/.local/share/fcitx5/rime/build/wubi86_fg.*
+        #       systemctl --user restart fcitx5     # 等 20–30s 让它重编
       };
     })
 
