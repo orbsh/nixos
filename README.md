@@ -44,9 +44,9 @@ flake.nix 扫描 hosts/ 目录
 
 
 
-## 🧱 模块组织：三种形状
+## 🧱 模块组织：四种形状
 
-统一机制：`modules/<dir>/units/*.nix` = **原子单元**；`modules/<dir>/*.nix`（顶层）= **聚合器**（组合 units）。按聚合器间的组织关系分三种：
+统一机制：`modules/<dir>/units/*.nix` = **原子单元**；`modules/<dir>/*.nix`（顶层）= **聚合器**（组合 units）。按聚合器间的组织关系分四种：
 
 **① 链式（层级式）—— 聚合器互相 import，层层叠加**：`desktop/`（`core ⊂ extra ⊂ full`）、`system/`（`core ⊂ extra`）。每层只声明增量，引最外层即得整链，公共层在根定义后由后层继承。
 
@@ -54,7 +54,9 @@ flake.nix 扫描 hosts/ 目录
 
 **③ 单元式（逐个）—— 自包含模块，含自身依赖，按需独立 import**：`services/`（coredns / harmonia / gitea / miniflux / qbittorrent / rustfs / virt …）。每个服务是自包含单元，连自己的网络/依赖一起（如 gitea 为 `imports = [ ./podman/network.nix ./podman/gitea.nix ]`，引用 podman 内多个基础设施）；`podman/` 是共享容器基础设施（app-net 网络 + 各应用 pod），非独立服务，由外层服务单元引用。逐个独立引入。
 
-> 判断：被其他聚合器 `import` 成链 → **①**；并列可互换的完整选配、引一个 → **②**；独立自包含能力、逐个引 → **③**。
+**④ 角色式（按节点数据展开）—— host 只声明角色，导入由函数拼出**：`k8s/`。节点在 `hosts/k8s-*/default.nix` 里只写 `role = "control" | "worker" | "combo"`、`runtime = "crio" | "containerd"` 和集群参数；`k8s-libs.nix` 把它们展开成 `imports = [profiles/server.nix] ++ 角色模块 ++ clusterModules ++ [运行时模块] ++ node.imports`。角色映射：`control → k8s-control.nix`、`worker → k8s-worker.nix`、`combo → 两者 + services.kubernetes.roles = ["master" "node"]`（control-plane taint 由展开函数移除）。共享底是 `k8s-core.nix`（CRI-O/Containerd 公共部分、kubelet resolv.conf、证书同步），与角色正交。与 **②** 的区别：flavor 是人在 profile 里手选一份，角色是集群定义展开出来的，而且可叠加（combo）。
+
+> 判断：被其他聚合器 `import` 成链 → **①**；并列可互换的完整选配、引一个 → **②**；独立自包含能力、逐个引 → **③**；由 host 数据（集群定义里的 role/runtime）展开出导入 → **④**。
 
 **禁用模块**：不再引入的模块统一移入 `modules/legacy/`（按原相对路径存放，不做任何 import 源），保留备查。聚合器里原本指向它们的注释行已改指 legacy 路径，取消注释 + 把文件移回原位即可启用——见 `modules/legacy/README.md`。
 
@@ -316,9 +318,9 @@ nixos/
 │   │   ├── assets/               # 共享资源（zellij 配置、证书等）
 │   │   └── units/                # 系统单元 + HM 单元（home-*.nix）
 │   ├── desktop/                  # 桌面预设
-│   │   ├── base.nix              # 基础桌面（层级根：QEMU）
-│   │   ├── standard.nix          # 标准桌面（base + apps-extra + rime）
-│   │   ├── full.nix              # 完整桌面（standard + apps-im/laptop/networkmanager/mudra 增量）
+│   │   ├── core.nix              # 基础桌面（层级根：QEMU）
+│   │   ├── extra.nix             # 扩展桌面（core + apps-extra + rime）
+│   │   ├── full.nix              # 完整桌面（extra + apps-im/laptop/networkmanager/mudra 增量）
 │   │   └── units/                # 桌面组件单元 + HM 单元（home-terminals, home-xdg）
 │   ├── dev/                      # 开发工具模块
 │   │   ├── server.nix            # 服务器开发工具
@@ -327,7 +329,7 @@ nixos/
 │   │   └── units/                # 各语言/工具单元
 │   ├── k8s/                      # Kubernetes 集群模块（配置 + 展开逻辑）
 │   │   ├── k8s-libs.nix          # 集群展开（flake.nix 直接消费）
-│   │   ├── k8s-core.nix        # CRI-O/Containerd 公共部分
+│   │   ├── k8s-core.nix          # CRI-O/Containerd 公共部分
 │   │   ├── k8s-control.nix       # 控制平面
 │   │   ├── k8s-worker.nix        # 工作节点
 │   │   ├── k8s-addons.nix        # 集群组件（flannel, metrics-server 等）
