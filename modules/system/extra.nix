@@ -11,5 +11,7 @@
     nil      # Nix LSP
     nufmt    # nushell 格式化
     pandoc   # 通用文档转换
+    p7zip    # 7z 归档（命令行；GUI 归档器按 PATH 调用）
+    unrar    # RAR 解压（unfree 许可，allowUnfree 在 system/units/base.nix）
   ];
 }
