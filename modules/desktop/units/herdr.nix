@@ -10,9 +10,25 @@ let
       + lib.concatStrings (lib.mapAttrsToList (k: v: "${k} = \"${v}\"\n") theme.herdr.custom)
     )
   );
+
+  # PATH 上的 `herdr` 是包装脚本：拦截 `notification show`，改成带 default 动作的
+  # notify-send（点击跳回发起通知的 pane），其余子命令原样转发给真实二进制。
+  # 原因：herdr 0.9.5 自己发的 Notify actions 数组为空，点了没有任何效果。
+  herdrCli = pkgs.writeShellScriptBin "herdr" ''
+    export HERDR_REAL=${pkgs.herdr}/bin/herdr
+    exec ${pkgs.bash}/bin/bash ${../assets/herdr/herdr-wrapper.sh} "$@"
+  '';
+
+  # PATH 上的 `notify-send` 同理：pane 里程序发的普通通知补上 default 动作，
+  # 点击跳回该 pane；调用方自带 -A（比如 Hermes 的 notify-done.sh）则完全透传。
+  notifyCli = pkgs.writeShellScriptBin "notify-send" ''
+    export NOTIFY_REAL=${pkgs.libnotify}/bin/notify-send
+    exec ${pkgs.bash}/bin/bash ${../assets/herdr/notify-send-wrapper.sh} "$@"
+  '';
 in {
-  home.packages = with pkgs; [
-    herdr
+  home.packages = [
+    herdrCli # 包装版：PATH 上的 herdr（notification show 可点击跳转）
+    notifyCli # 包装版：PATH 上的 notify-send（pane 内普通通知也可点击跳转）
   ];
 
   # ── herdr 配置 ────────────────────────────────────────────────
@@ -67,9 +83,12 @@ in {
     # workspace 只有一个标签页时隐藏顶栏
     hide_tab_bar_when_single_tab = true
 
-    # agent 完成时直发桌面通知（Noctalia 弹出；回跳靠 win+space 菜单）
+    # agent 完成/需要你时的桌面通知：由本地插件 local.clickable-notify 自己发
+    # （notify-send -A default=跳转，点击后抬 Ghostty 并 focus 对应 pane）。
+    # herdr 自带的 system toast 必须关掉，否则一条事两条通知，而且它发的 Notify
+    # actions 数组为空 —— 点它没有任何效果（Noctalia 只转发 sender 提供的 default 动作）。
     [ui.toast]
-    delivery = "system"
+    delivery = "off"
 
     # 状态提示音（内置音：完成 / 需要审批各一）
     [ui.sound]
@@ -212,6 +231,22 @@ in {
     visible_idle = true
     regex = ['^✓[\u{fe0e}\u{fe0f}]?(?:\s|$)']
   '';
+
+  # ── 可点击通知插件（local.clickable-notify）────────────────────
+  # 源码随仓库走，activation 里做 herdr plugin link —— 换机不用手动挂。
+  # 插件只读自己的脚本，store 里的只读文件足够（manifest 用 bash 拉起，无需 exec 位）。
+  xdg.configFile = {
+    "herdr/plugins/local/clickable-notify/herdr-plugin.toml".source =
+      ../assets/herdr/clickable-notify/herdr-plugin.toml;
+    "herdr/plugins/local/clickable-notify/notify.sh".source =
+      ../assets/herdr/clickable-notify/notify.sh;
+  };
+
+  home.activation.herdrLinkClickableNotify =
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      ${pkgs.herdr}/bin/herdr plugin list 2>/dev/null | grep -q 'local\.clickable-notify' \
+        || ${pkgs.herdr}/bin/herdr plugin link "$HOME/.config/herdr/plugins/local/clickable-notify" >/dev/null 2>&1 || true
+    '';
 
   # ── Ghostty 默认启动 herdr ────────────────────────────────────
   programs.ghostty.settings.command = "${pkgs.herdr}/bin/herdr";

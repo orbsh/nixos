@@ -1,0 +1,14 @@
+id = "local.clickable-notify"
+name = "Clickable Notifications"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Agent done / needs-attention notifications whose click jumps back to the pane"
+platforms = ["linux"]
+
+# herdr 自己的 [ui.toast] delivery="system" 发出的 Notify 调用 actions 数组为空，
+# 所以点通知没有任何效果（Noctalia 只在发送方提供 default 动作时才转发点击）。
+# 这个插件订阅 agent 状态变化事件，自己用 notify-send -A 发通知：
+# 点击时 notify-send 打印 default，随即调用跳转实现。
+[[events]]
+on = "pane.agent_status_changed"
+command = ["bash", "notify.sh"]
