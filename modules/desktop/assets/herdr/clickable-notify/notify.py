@@ -67,8 +67,7 @@ def main():
     title = "Agent 等你操作" if status == "blocked" else "Agent 干完了"
     body = " · ".join([agent or "agent", ws_label or "workspace", cwd or "?"])
 
-    # 60s：toast 的存活期就是 Mod+Tab 补点的有效期
-    notify_send.send(["-a", "Herdr", "-t", "60000", title, body], "agent:" + pane)
+    notify_send.send(["-a", "Herdr", title, body], "agent:" + pane)
     return 0
 
 

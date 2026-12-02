@@ -83,8 +83,7 @@ def main(argv):
           '"type":"notification_show"}}', flush=True)
 
     text = body or (pane if target else "")
-    # 60s：toast 的存活期就是 Mod+Tab 补点的有效期
-    notify_send.send(["-a", "Herdr", "-t", "60000", title, text], target)
+    notify_send.send(["-a", "Herdr", title, text], target)
     return 0
 
 

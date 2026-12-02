@@ -108,6 +108,8 @@ binds {
     // 通知补点：跳到最近一条通知的发起处（读 ~/.cache/notify-jump/latest.json，
     // 不经过通知守护进程的 IPC）
     Mod+Tab  { spawn-sh "python3 $HOME/.config/notify-jump/jump.py latest"; }
+    // 清空所有悬着的通知：消息没有时限，不会被自动收走，攒够了手动清
+    Mod+Shift+Tab  { spawn-sh "noctalia msg notification-clear-active"; }
     // 通知面板：控制中心的 notifications 标签（历史列表）
     Mod+N  { spawn-sh "noctalia msg panel-open control-center notifications"; }
     // mudra web 控制台（只显示 mudra page；替代原 cwdhist 直达）
@@ -154,8 +156,8 @@ binds {
     Mod+Ctrl+Home { move-column-to-first; }
     Mod+Ctrl+End  { move-column-to-last; }
 
-    // 工作区循环
-    Mod+Shift+Tab  { focus-workspace-previous; }
+    // 工作区循环（Mod+Shift+Tab 让给「清空通知」）
+    Mod+Shift+grave  { focus-workspace-previous; }
 
     // 布局
     Mod+O      { toggle-overview; }
