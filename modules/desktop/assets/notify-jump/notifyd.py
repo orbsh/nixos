@@ -37,6 +37,7 @@ TARGET_HINT = "x-jump-target"
 ACTION_DEFAULT = "default"
 NOTIF_TTL_S = 3600
 PID_CACHE_MAX = 512
+REAP_INTERVAL_S = 2
 
 log = logging.getLogger("notify-jumpd")
 
@@ -157,6 +158,23 @@ class Notifyd:
         for nid in stale:
             self.notifs.pop(nid, None)
 
+    def reap(self):
+        """定时问 provider：仍挂在屏幕上的通知里，哪些的目标状态已经变了。
+
+        「等你操作」这类提示的意义只在那一刻；agent 恢复工作后它只是挡视线。收走
+        通知只能在守护进程这层做 —— 发送端发出就退出了，拿不到通知 id。
+        """
+        if not self.notifs:
+            return True
+        targets = {target for target, _ts in self.notifs.values() if target}
+        for stale in jump.reap(targets):
+            for nid, (target, _ts) in list(self.notifs.items()):
+                if target == stale:
+                    jump.lib.close_notification(nid)
+                    self.notifs.pop(nid, None)
+                    log.debug("reaped notif %d (%s is no longer waiting)", nid, target)
+        return True
+
 
 def main(argv):
     logging.basicConfig(
@@ -175,6 +193,7 @@ def main(argv):
                           "BecomeMonitor", "asu", (rules, 0))
     daemon = Notifyd(lookup)
     monitor.add_message_filter(daemon.filter)
+    GLib.timeout_add_seconds(REAP_INTERVAL_S, daemon.reap)
 
     loop = GLib.MainLoop()
 

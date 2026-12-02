@@ -97,6 +97,24 @@ def focus(target):
     return False
 
 
+def reap(targets):
+    """问每个 provider：这些还挂在屏幕上的通知里，哪些的目标已经不再是当初那个状态。
+
+    provider 可选实现 `reap(targets) -> [target]`（例如 herdr 的「等你操作」提示，在
+    agent 重新开始干活后就没意义了）。核心只负责把结果转成 CloseNotification。
+    """
+    stale = []
+    for module in providers():
+        fn = getattr(module, "reap", None)
+        if fn is None:
+            continue
+        try:
+            stale.extend(fn(list(targets)) or [])
+        except Exception:  # 一个 provider 出错不影响其它
+            continue
+    return stale
+
+
 def record_latest(target, notif_id=None):
     """登记最近一条可跳转通知的目标和通知 id（键盘触发读它，跳完顺手关掉）。"""
     if not target:

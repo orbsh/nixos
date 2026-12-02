@@ -109,6 +109,18 @@ def resolve_env(env):
     return None
 
 
+def reap(targets):
+    """pane 又回到 working → 之前那条「等你操作」提示已经没有意义了。
+
+    只认 working：done/idle 的提示要留给用户点，blocked 的提示当然还成立。
+    """
+    wanted = [t for t in targets if t.startswith("agent:")]
+    if not wanted:
+        return []
+    state = {a.get("pane_id"): a.get("agent_status") for a in agents()}
+    return [t for t in wanted if state.get(t.split(":", 1)[1]) == "working"]
+
+
 def focus(target):
     if not target:
         return False
