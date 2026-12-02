@@ -29,8 +29,9 @@ MRU_DB = os.path.join(os.environ.get("XDG_CACHE_HOME",
                                      os.path.expanduser("~/.cache")),
                       "herdr-menu", "mru.db")
 
-# 状态分组：blocked 最前，其次 done，再次 working，其余在后
-_STATUS_RANK = {"blocked": 0, "done": 1, "working": 2}
+# 状态分组：done 最前（干完了、等你），其次 blocked（等你操作），再次 working，
+# 空闲与未知垫底。组内按 MRU —— 先看「谁在等我」，再看「最近在哪儿」。
+_STATUS_RANK = {"done": 0, "blocked": 1, "working": 2}
 
 
 def _which(name):
@@ -177,12 +178,12 @@ def _rows():
                          f"workspace:{ws['workspace_id']}", status))
     mru = _mru_order()
     # 排序：当前项（* 开头）永远排最后——它已经在屏幕上，跳到它等于没动作；
-    # 其余按 MRU（最近跳过的在前），没用过的按状态分组垫底（blocked/done 在前）。
-    # agent 行的 MRU 取「pane 自身」与「所属 workspace」两者里更新的一次 —— 直接跳
-    # workspace 时记的是 workspace:<ws>，不这样取会看不见排序变化。
+    # 其余先按状态分组（done → blocked → working → 其余），组内按 MRU（最近跳过的
+    # 在前）。agent 行的 MRU 取「pane 自身」与「所属 workspace」两者里更新的一次 ——
+    # 直接跳 workspace 时记的是 workspace:<ws>，不这样取会看不见排序变化。
     rows.sort(key=lambda r: (r[0].startswith("* "),
-                             _mru_index(mru, r[2]),
-                             _STATUS_RANK.get(r[3], 3)))
+                             _STATUS_RANK.get(r[3], 3),
+                             _mru_index(mru, r[2])))
     return rows
 
 
