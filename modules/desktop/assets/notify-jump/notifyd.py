@@ -112,7 +112,7 @@ class Notifyd:
         self.notifs[notif_id] = (target, now)
         if replaces:
             self.notifs[replaces] = (target, now)
-        jump.record_latest(target)  # Mod+Tab 读它
+        jump.record_latest(target, notif_id)  # Mod+Tab 读它（并靠 id 关掉这条通知）
         self.prune(now)
         log.info("notif %d -> %s", notif_id, target)
 

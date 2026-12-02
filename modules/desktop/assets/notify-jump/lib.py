@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""通知跳转的底座：定位外部命令、niri IPC、进程祖先链。
+"""通知跳转的底座：定位外部命令、niri IPC、进程祖先链、收走通知。
 
-只有这里碰 niri。jump.py 是跳转核心（窗口目标 + provider 分发），
+只有这里碰桌面会话（niri + 会话总线）。jump.py 是跳转核心（窗口目标 + provider 分发），
 providers/ 是各工具自己的内部跳转（herdr 的 pane/workspace 等）。
 """
 import glob
@@ -60,6 +60,36 @@ def niri_json(*args):
 
 def niri_action(*args):
     _niri("msg", "action", *args)
+
+
+def close_notification(notif_id):
+    """收走一条通知：org.freedesktop.Notifications.CloseNotification。
+
+    键盘补点（Mod+Tab）没有「点击」这个语义，守护进程不会自己收起 toast，所以跳完
+    由这里关掉。用规范方法而不是某个守护进程的 IPC —— 换 mako/dunst/swaync 一样有效。
+    """
+    if not notif_id:
+        return False
+    try:
+        nid = int(notif_id)
+    except (TypeError, ValueError):
+        return False
+    env = dict(os.environ)
+    env.setdefault("DBUS_SESSION_BUS_ADDRESS",
+                   "unix:path=" + (env.get("XDG_RUNTIME_DIR")
+                                   or "/run/user/%d" % os.getuid()) + "/bus")
+    dbus_send = which("dbus-send") or "dbus-send"
+    try:
+        done = subprocess.run(
+            [dbus_send, "--session", "--type=method_call",
+             "--dest=org.freedesktop.Notifications",
+             "/org/freedesktop/Notifications",
+             "org.freedesktop.Notifications.CloseNotification",
+             "uint32:%d" % nid],
+            capture_output=True, timeout=5, env=env, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
 
 
 def ppid(pid):

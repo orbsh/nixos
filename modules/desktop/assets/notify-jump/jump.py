@@ -97,21 +97,24 @@ def focus(target):
     return False
 
 
-def record_latest(target):
-    """登记最近一条可跳转通知的目标（键盘触发读它）。"""
+def record_latest(target, notif_id=None):
+    """登记最近一条可跳转通知的目标和通知 id（键盘触发读它，跳完顺手关掉）。"""
     if not target:
         return
     try:
         os.makedirs(CACHE, exist_ok=True)
         tmp = LATEST_JSON + ".tmp"
+        entry = {"target": target, "ts": time.time()}
+        if notif_id:
+            entry["id"] = int(notif_id)
         with open(tmp, "w") as handle:
-            json.dump({"target": target, "ts": time.time()}, handle)
+            json.dump(entry, handle)
         os.replace(tmp, LATEST_JSON)
     except OSError:
         pass
 
 
-def latest_target(max_age=LATEST_MAX_AGE_S):
+def latest_entry(max_age=LATEST_MAX_AGE_S):
     try:
         with open(LATEST_JSON) as handle:
             data = json.load(handle)
@@ -121,16 +124,25 @@ def latest_target(max_age=LATEST_MAX_AGE_S):
         age = time.time() - float(data.get("ts") or 0)
     except (TypeError, ValueError):
         return None
-    if age > max_age:
+    if age > max_age or not data.get("target"):
         return None
-    return data.get("target") or None
+    return data
+
+
+def latest_target(max_age=LATEST_MAX_AGE_S):
+    entry = latest_entry(max_age)
+    return entry.get("target") if entry else None
 
 
 def main(argv):
     if not argv:
         sys.exit("usage: jump.py latest | window:<id> | <provider target>")
-    target = latest_target() if argv[0] == "latest" else argv[0]
-    focus(target)
+    entry = latest_entry() if argv[0] == "latest" else None
+    target = entry.get("target") if entry else argv[0]
+    jumped = focus(target)
+    # 键盘补点没有「点击」这个语义，通知守护进程不会自己收走 toast：跳完顺手关掉。
+    if jumped and entry:
+        lib.close_notification(entry.get("id"))
     return 0
 
 
