@@ -22,8 +22,8 @@ import subprocess
 import sys
 import time
 
-sys.path.insert(0, os.path.join(os.path.expanduser("~"), ".config/herdr"))
-import jump  # noqa: E402 - 跳转只有一份实现，在 ~/.config/herdr/jump.py
+sys.path.insert(0, os.path.join(os.path.expanduser("~"), ".config/notify-jump"))
+import jump  # noqa: E402 - 跳转只有一份实现，在 ~/.config/notify-jump/jump.py
 
 MRU_DB = os.path.join(os.environ.get("XDG_CACHE_HOME",
                                      os.path.expanduser("~/.cache")),
@@ -266,13 +266,8 @@ def do_goto(value):
 
 
 def _focus(value):
-    """跳转委托 jump.py：通知跳转与启动器跳转必须是同一份实现。"""
+    """跳转委托 jump.py：通知跳转与启动器跳转必须是同一份实现（MRU 由 provider 记）。"""
     return jump.focus(value)
-
-
-def mru_touch(value):
-    """MRU 也归 jump.py（跳转与排序状态同一份）。"""
-    jump.mru_touch(value)
 
 
 if __name__ == "__main__":
