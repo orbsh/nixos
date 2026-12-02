@@ -7,8 +7,10 @@ platforms = ["linux"]
 
 # herdr 自己的 [ui.toast] delivery="system" 发出的 Notify 调用 actions 数组为空，
 # 所以点通知没有任何效果（Noctalia 只在发送方提供 default 动作时才转发点击）。
-# 这个插件订阅 agent 状态变化事件，自己用 notify-send -A 发通知：
-# 点击时 notify-send 打印 default，随即调用跳转实现。
+# 这个插件订阅 agent 状态变化事件，自己发通知（notify.py）：
+# 点击时 notify-send 打印 default，随即按共享模块 notify_jump.py 跳到该 pane。
+# 解释器写绝对路径：插件命令的 cwd 是插件根目录，但 PATH 取决于 herdr server 怎么
+# 起的，用绝对路径就不依赖它（本模块只在 NixOS 上部署）。
 [[events]]
 on = "pane.agent_status_changed"
-command = ["bash", "notify.sh"]
+command = ["/run/current-system/sw/bin/python3", "notify.py"]

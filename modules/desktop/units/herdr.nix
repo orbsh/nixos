@@ -14,16 +14,17 @@ let
   # PATH 上的 `herdr` 是包装脚本：拦截 `notification show`，改成带 default 动作的
   # notify-send（点击跳回发起通知的 pane），其余子命令原样转发给真实二进制。
   # 原因：herdr 0.9.5 自己发的 Notify actions 数组为空，点了没有任何效果。
+  # 实现是 Python（assets/herdr/herdr-wrapper.py），目标解析/跳转走共享模块 notify_jump.py。
   herdrCli = pkgs.writeShellScriptBin "herdr" ''
     export HERDR_REAL=${pkgs.herdr}/bin/herdr
-    exec ${pkgs.bash}/bin/bash ${../assets/herdr/herdr-wrapper.sh} "$@"
+    exec ${pkgs.python3}/bin/python3 ${../assets/herdr/herdr-wrapper.py} "$@"
   '';
 
-  # PATH 上的 `notify-send` 同理：pane 里程序发的普通通知补上 default 动作，
-  # 点击跳回该 pane；调用方自带 -A（比如 Hermes 的 notify-done.sh）则完全透传。
+  # PATH 上的 `notify-send` 同理：通知补上 default 动作，点击跳回发起处；
+  # 调用方自带 -A、或解析不到跳转目标时完全透传。
   notifyCli = pkgs.writeShellScriptBin "notify-send" ''
     export NOTIFY_REAL=${pkgs.libnotify}/bin/notify-send
-    exec ${pkgs.bash}/bin/bash ${../assets/herdr/notify-send-wrapper.sh} "$@"
+    exec ${pkgs.python3}/bin/python3 ${../assets/herdr/notify-send-wrapper.py} "$@"
   '';
 in {
   home.packages = [
@@ -234,12 +235,14 @@ in {
 
   # ── 可点击通知插件（local.clickable-notify）────────────────────
   # 源码随仓库走，activation 里做 herdr plugin link —— 换机不用手动挂。
-  # 插件只读自己的脚本，store 里的只读文件足够（manifest 用 bash 拉起，无需 exec 位）。
+  # manifest 直接 exec /run/current-system/sw/bin/python3 notify.py（cwd = 插件根目录）。
+  # notify_jump.py 是三个发送端共用的那份实现，装到 ~/.config/herdr 供 import。
   xdg.configFile = {
+    "herdr/notify_jump.py".source = ../assets/herdr/notify_jump.py;
     "herdr/plugins/local/clickable-notify/herdr-plugin.toml".source =
       ../assets/herdr/clickable-notify/herdr-plugin.toml;
-    "herdr/plugins/local/clickable-notify/notify.sh".source =
-      ../assets/herdr/clickable-notify/notify.sh;
+    "herdr/plugins/local/clickable-notify/notify.py".source =
+      ../assets/herdr/clickable-notify/notify.py;
   };
 
   home.activation.herdrLinkClickableNotify =
