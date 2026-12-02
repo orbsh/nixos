@@ -14,22 +14,16 @@ let
   # PATH 上的 `herdr` 是包装脚本：拦截 `notification show`，改成带 default 动作的
   # notify-send（点击跳回发起通知的 pane），其余子命令原样转发给真实二进制。
   # 原因：herdr 0.9.5 自己发的 Notify actions 数组为空，点了没有任何效果。
-  # 实现是 Python（assets/herdr/herdr-wrapper.py），目标解析/跳转走共享模块 notify_jump.py。
+  # 实现是 Python（assets/herdr/herdr-wrapper.py），内部跳转走
+  # ~/.config/notify-jump/providers/herdr.py（与通知核心解耦，见 units/notifications.nix）。
   herdrCli = pkgs.writeShellScriptBin "herdr" ''
     export HERDR_REAL=${pkgs.herdr}/bin/herdr
     exec ${pkgs.python3}/bin/python3 ${../assets/herdr/herdr-wrapper.py} "$@"
   '';
-
-  # PATH 上的 `notify-send` 同理：通知补上 default 动作，点击跳回发起处；
-  # 调用方自带 -A、或解析不到跳转目标时完全透传。
-  notifyCli = pkgs.writeShellScriptBin "notify-send" ''
-    export NOTIFY_REAL=${pkgs.libnotify}/bin/notify-send
-    exec ${pkgs.python3}/bin/python3 ${../assets/herdr/notify-send-wrapper.py} "$@"
-  '';
 in {
+  # PATH 上的 notify-send 包装在 units/notifications.nix（niri 级，与 herdr 无关）。
   home.packages = [
     herdrCli # 包装版：PATH 上的 herdr（notification show 可点击跳转）
-    notifyCli # 包装版：PATH 上的 notify-send（pane 内普通通知也可点击跳转）
   ];
 
   # ── herdr 配置 ────────────────────────────────────────────────
@@ -236,9 +230,11 @@ in {
   # ── 可点击通知插件（local.clickable-notify）────────────────────
   # 源码随仓库走，activation 里做 herdr plugin link —— 换机不用手动挂。
   # manifest 直接 exec /run/current-system/sw/bin/python3 notify.py（cwd = 插件根目录）。
-  # notify_jump.py 是三个发送端共用的那份实现，装到 ~/.config/herdr 供 import。
+  # 通知的通用部分（notify-send 包装、总线监听、窗口跳转）在 units/notifications.nix；
+  # 这里只放 herdr 自己的那一块：pane/workspace 的内部跳转（providers/herdr.py），
+  # 核心按文件名顺序问 provider，命中就用。
   xdg.configFile = {
-    "herdr/notify_jump.py".source = ../assets/herdr/notify_jump.py;
+    "notify-jump/providers/herdr.py".source = ../assets/herdr/providers/herdr.py;
     "herdr/plugins/local/clickable-notify/herdr-plugin.toml".source =
       ../assets/herdr/clickable-notify/herdr-plugin.toml;
     "herdr/plugins/local/clickable-notify/notify.py".source =
@@ -249,6 +245,16 @@ in {
     lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       ${pkgs.herdr}/bin/herdr plugin list 2>/dev/null | grep -q 'local\.clickable-notify' \
         || ${pkgs.herdr}/bin/herdr plugin link "$HOME/.config/herdr/plugins/local/clickable-notify" >/dev/null 2>&1 || true
+    '';
+
+  # herdr 不监视自己那份 config.toml：server 一直跑，改配置后不 reload 就还是旧值。
+  # 症状是「配置明明写了 delivery="off"，桌面通知却照旧弹出」。socket 不存在时
+  # 跳过，免得在 activation 里把 server 拉起来。
+  home.activation.herdrReloadConfig =
+    lib.hm.dag.entryAfter [ "herdrLinkClickableNotify" ] ''
+      if [ -S "$HOME/.config/herdr/herdr.sock" ]; then
+        ${pkgs.herdr}/bin/herdr server reload-config >/dev/null 2>&1 || true
+      fi
     '';
 
   # ── Ghostty 默认启动 herdr ────────────────────────────────────

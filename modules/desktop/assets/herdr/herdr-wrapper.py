@@ -17,10 +17,13 @@ import sys
 HOME = os.path.expanduser("~")
 
 
-def load_jump():
-    sys.path.insert(0, os.path.join(HOME, ".config/herdr"))
-    import notify_jump  # noqa: PLC0415
-    return notify_jump
+def load_modules():
+    """notify-jump 核心 + 本工具自己的 provider（providers/herdr.py）。"""
+    sys.path.insert(0, os.path.join(HOME, ".config/notify-jump"))
+    sys.path.insert(0, os.path.join(HOME, ".config/notify-jump/providers"))
+    import herdr  # noqa: PLC0415 - providers/herdr.py
+    import notify_send  # noqa: PLC0415
+    return herdr, notify_send
 
 
 def parse_show(args):
@@ -64,24 +67,24 @@ def main(argv):
         os.execv(real, [real, *argv])
 
     try:
-        nj = load_jump()
+        herdr, notify_send = load_modules()
     except Exception:
         os.execv(real, [real, *argv])
 
     # 发起通知的 pane：pane 内调用时 herdr 注入 HERDR_PANE_ID；否则退回当前焦点
     pane = os.environ.get("HERDR_PANE_ID") or ""
     if not pane:
-        info = ((nj.herdr_json("pane", "current") or {}).get("result") or {}).get("pane") or {}
+        info = ((herdr.herdr_json("pane", "current") or {}).get("result") or {}).get("pane") or {}
         pane = info.get("pane_id") or ""
-    target = nj.resolve(pane=pane) if pane else None
+    target = herdr.pane_target(pane) if pane else None
 
     # 先把 CLI 契约回掉，再发通知
     print('{"id":"cli:notification:show","result":{"reason":"shown","shown":true,'
           '"type":"notification_show"}}', flush=True)
 
     text = body or (pane if target else "")
-    # 60s：toast 的存活期就是 Mod+A 补点的有效期
-    nj.detach(["-a", "Herdr", "-t", "60000", title, text], target)
+    # 60s：toast 的存活期就是 Mod+Tab 补点的有效期
+    notify_send.send(["-a", "Herdr", "-t", "60000", title, text], target)
     return 0
 
 

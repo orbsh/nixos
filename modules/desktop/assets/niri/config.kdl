@@ -105,8 +105,9 @@ binds {
     Alt+grave  { spawn-sh "noctalia msg panel-open launcher /mr"; }
     // herdr agent/workspace 切换：/h 直达，回车 focus
     Alt+Space  { spawn-sh "noctalia msg panel-open launcher /h"; }
-    // 通知补点：等价于左键点最新一条 toast，跳到它的发起 pane
-    Mod+Tab  { spawn-sh "noctalia msg notification-invoke-latest"; }
+    // 通知补点：跳到最近一条通知的发起处（读 ~/.cache/notify-jump/latest.json，
+    // 不经过通知守护进程的 IPC）
+    Mod+Tab  { spawn-sh "python3 $HOME/.config/notify-jump/jump.py latest"; }
     // 通知面板：控制中心的 notifications 标签（历史列表）
     Mod+N  { spawn-sh "noctalia msg panel-open control-center notifications"; }
     // mudra web 控制台（只显示 mudra page；替代原 cwdhist 直达）

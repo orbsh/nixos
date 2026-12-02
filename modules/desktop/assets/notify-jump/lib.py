@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""通知跳转的底座：定位外部命令、niri IPC、进程祖先链。
+
+只有这里碰 niri。jump.py 是跳转核心（窗口目标 + provider 分发），
+providers/ 是各工具自己的内部跳转（herdr 的 pane/workspace 等）。
+"""
+import glob
+import json
+import os
+import shutil
+import subprocess
+
+
+def which(name):
+    """定位外部命令。hook / 守护进程的 PATH 不一定含 home-manager profile
+    （niri、herdr 都在 /etc/profiles/per-user/<user>/bin）。"""
+    found = shutil.which(name)
+    if found:
+        return found
+    cands = sorted(glob.glob("/etc/profiles/per-user/*/bin/" + name))
+    cands += ["/run/current-system/sw/bin/" + name,
+              os.path.expanduser("~/.nix-profile/bin/" + name)]
+    for cand in cands:
+        if os.path.exists(cand):
+            return cand
+    return None
+
+
+def niri_socket():
+    """niri IPC socket。包装层常在无会话环境的进程里跑，NIRI_SOCKET 不一定在。"""
+    env = os.environ.get("NIRI_SOCKET")
+    if env and os.path.exists(env):
+        return env
+    hits = sorted(glob.glob("/run/user/%d/niri.wayland-*.sock" % os.getuid()))
+    return hits[0] if hits else None
+
+
+def _niri(*args):
+    sock = niri_socket()
+    if not sock:
+        return None
+    env = dict(os.environ, NIRI_SOCKET=sock)
+    niri = which("niri") or "niri"
+    try:
+        return subprocess.run([niri, *args], capture_output=True, text=True,
+                              timeout=5, env=env, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def niri_json(*args):
+    done = _niri("msg", "--json", *args)
+    if done is None or done.returncode != 0:
+        return None
+    try:
+        return json.loads(done.stdout)
+    except json.JSONDecodeError:
+        return None
+
+
+def niri_action(*args):
+    _niri("msg", "action", *args)
+
+
+def ppid(pid):
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as handle:
+            raw = handle.read().decode("utf-8", "replace")
+    except OSError:
+        return 0
+    # comm 可能带空格和括号，从最后一个 ')' 之后切：pid (comm) state ppid ...
+    try:
+        return int(raw.rsplit(")", 1)[1].split()[1])
+    except (IndexError, ValueError):
+        return 0
+
+
+def ancestry_window(start=None, limit=8):
+    """按进程祖先链找它所在的 niri 窗口。
+
+    在终端里跑的任何程序（alacritty 里的一条命令、git hook、构建脚本）都适用：
+    祖先里第一个持有 niri 窗口的 pid 就是它的窗口。找不到返回 None。
+    """
+    windows = {w.get("pid"): w for w in (niri_json("windows") or [])}
+    if not windows:
+        return None
+    pid = os.getppid() if start is None else start
+    for _ in range(limit):
+        if pid <= 1:
+            break
+        win = windows.get(pid)
+        if win is not None:
+            return "window:%d" % win["id"]
+        pid = ppid(pid)
+    return None

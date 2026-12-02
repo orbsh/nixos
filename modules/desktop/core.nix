@@ -23,6 +23,7 @@
     imports = [
       ./units/home-terminals.nix
       ./units/home-xdg.nix
+      ./units/notifications.nix  # 通知点击 → 跳回发起处（niri 级，herdr 只是它的一个 provider）
       # ../legacy/desktop/units/zellij.nix      # Zellij 终端复用（未引入）
       ./units/herdr.nix         # herdr 终端复用
     ];

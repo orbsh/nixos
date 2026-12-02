@@ -22,7 +22,8 @@ import subprocess
 import sys
 import time
 
-GHOSTTY_APP_ID = "com.mitchellh.ghostty"  # niri windows 里 ghostty 的 app-id（实测）
+sys.path.insert(0, os.path.join(os.path.expanduser("~"), ".config/herdr"))
+import jump  # noqa: E402 - 跳转只有一份实现，在 ~/.config/herdr/jump.py
 
 MRU_DB = os.path.join(os.environ.get("XDG_CACHE_HOME",
                                      os.path.expanduser("~/.cache")),
@@ -264,75 +265,14 @@ def do_goto(value):
     _focus(value)
 
 
-def _focus_ghostty_window():
-    """先把 Ghostty 提到前台：herdr focus 只切内部 pane，窗口不在前台就看不见效果。
-
-    NIRI_SOCKET 自举：本进程从启动器 exec 出来，env 里不一定有该变量。
-    """
-    env = dict(os.environ)
-    if "NIRI_SOCKET" not in env:
-        socks = sorted(glob.glob(f"/run/user/{os.getuid()}/niri.wayland-*.sock"))
-        if not socks:
-            return
-        env["NIRI_SOCKET"] = socks[0]
-    niri = _which("niri") or "niri"
-    r = subprocess.run([niri, "msg", "--json", "windows"],
-                       capture_output=True, text=True, env=env)
-    if r.returncode != 0:
-        return
-    try:
-        wins = json.loads(r.stdout)
-    except json.JSONDecodeError:
-        return
-    for w in wins:
-        if w.get("app_id") == GHOSTTY_APP_ID:
-            subprocess.run([niri, "msg", "action", "focus-window", "--id", str(w["id"])],
-                           capture_output=True, env=env)
-            return
-
-
 def _focus(value):
-    kind, _, target = value.partition(":")
-    if kind not in ("agent", "workspace") or not target:
-        return False
-    _focus_ghostty_window()
-    herdr = _which("herdr")
-    if not herdr:
-        return False
-    # herdr 0.9 multi-client：agent.focus 只更新焦点/seen，画面跟随 workspace.focus 事件，
-    # 所以 agent 跳转要两步。
-    if kind == "agent":
-        ws_id = target.split(":")[0]
-        subprocess.run([herdr, "agent", "focus", target], capture_output=True)
-        r = subprocess.run([herdr, "workspace", "focus", ws_id], capture_output=True)
-        if r.returncode == 0:
-            # 跳 agent 也等于跳到它的 workspace：两条 MRU 都记，否则 workspace 行
-            # 与 agent 行的排序会对不上。
-            mru_touch(f"agent:{target}")
-            mru_touch(f"workspace:{ws_id}")
-        return r.returncode == 0
-    r = subprocess.run([herdr, "workspace", "focus", target], capture_output=True)
-    if r.returncode == 0:
-        mru_touch(f"workspace:{target}")
-    return r.returncode == 0
+    """跳转委托 jump.py：通知跳转与启动器跳转必须是同一份实现。"""
+    return jump.focus(value)
 
 
 def mru_touch(value):
-    """记录一次跳转（MRU）：upsert 时间戳。失败静默（MRU 是纯增益）。"""
-    try:
-        os.makedirs(os.path.dirname(MRU_DB), exist_ok=True)
-        conn = sqlite3.connect(MRU_DB)
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("""CREATE TABLE IF NOT EXISTS mru(
-                          value TEXT PRIMARY KEY,
-                          ts REAL NOT NULL)""")
-        conn.execute("""INSERT INTO mru(value, ts) VALUES(?, ?)
-                        ON CONFLICT(value) DO UPDATE SET ts=excluded.ts""",
-                     (value, time.time()))
-        conn.commit()
-        conn.close()
-    except sqlite3.Error:
-        pass
+    """MRU 也归 jump.py（跳转与排序状态同一份）。"""
+    jump.mru_touch(value)
 
 
 if __name__ == "__main__":
