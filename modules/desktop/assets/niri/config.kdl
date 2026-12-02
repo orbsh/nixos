@@ -75,13 +75,19 @@ recent-windows {
     binds {
         Alt+Tab       { next-window; }
         Alt+Shift+Tab { previous-window; }
-        Mod+Tab       { next-window filter="app-id"; }
     }
 }
 
 // Overview（Win+O）预览调小：zoom 越低越小
 overview {
     zoom 0.35
+}
+
+// 热角：niri 25.05 起默认开启左上角（鼠标移上去切 overview），这里关掉
+gestures {
+    hot-corners {
+        off
+    }
 }
 
 // 快捷键帮助 overlay 仅在手动 win+shift+/ 时弹出，开机/会话启动时不要自动显示
@@ -99,6 +105,10 @@ binds {
     Alt+grave  { spawn-sh "noctalia msg panel-open launcher /mr"; }
     // herdr agent/workspace 切换：/h 直达，回车 focus
     Alt+Space  { spawn-sh "noctalia msg panel-open launcher /h"; }
+    // 通知补点：等价于左键点最新一条 toast，跳到它的发起 pane
+    Mod+Tab  { spawn-sh "noctalia msg notification-invoke-latest"; }
+    // 通知面板：控制中心的 notifications 标签（历史列表）
+    Mod+N  { spawn-sh "noctalia msg panel-open control-center notifications"; }
     // mudra web 控制台（只显示 mudra page；替代原 cwdhist 直达）
     Mod+Q  { spawn "mudra" "ui"; }
 
@@ -155,7 +165,7 @@ binds {
     Mod+1      { set-column-width "33.333%"; }
     Mod+2      { set-column-width "50%"; }
     Mod+3      { set-column-width "66.667%"; }
-    Mod+4      { maximize-column; }
+    Mod+F      { maximize-column; }
     Mod+C      { center-column; }
     Mod+Minus  { set-column-width "-10%"; }
     Mod+Equal  { set-column-width "+10%"; }
