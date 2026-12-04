@@ -168,6 +168,7 @@ binds {
     Mod+1      { set-column-width "33.333%"; }
     Mod+2      { set-column-width "50%"; }
     Mod+3      { set-column-width "66.667%"; }
+    Mod+4      { set-column-width "100%"; }
     Mod+F      { maximize-column; }
     Mod+C      { center-column; }
     Mod+Minus  { set-column-width "-10%"; }

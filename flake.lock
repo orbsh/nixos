@@ -72,10 +72,10 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1796256228,
-        "narHash": "sha256-oNLrMdGjcfK6xXKmr1c8gmbOc8TTBJn3YBuo7fMsftc=",
+        "lastModified": 1796353105,
+        "narHash": "sha256-S86diOcW7ZSzXKXJYbSZyi9XYV7OUnJwg1besUlAbA4=",
         "ref": "refs/heads/master",
-        "rev": "b4ca33b08ee991cb0029caf16ef59ed58423abbc",
+        "rev": "cd817e5ad719aa9070dc301f76b69636eb9c3d57",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/moonbit-community/moonbit-overlay"
@@ -104,10 +104,10 @@
     },
     "my-mudra-config": {
       "locked": {
-        "lastModified": 1796346288,
-        "narHash": "sha256-+iAA3yYgsoL50JapPlOdlJ7wju+sbeW/GrvwxpTzlmw=",
+        "lastModified": 1796367838,
+        "narHash": "sha256-BkmiLF2vZApey+1YQR9dDIkNoMVDI7S9KNj4uMmS4aM=",
         "ref": "refs/heads/main",
-        "rev": "951151deba747a4cf1b47c50319bb0404b99b8c4",
+        "rev": "43800401d7535fcb343e7fa5ae178811a5184eaf",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/orbsh/mudra"
@@ -298,11 +298,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796256626,
-        "narHash": "sha256-/L4uvDrichl8boKZs0QaqdlSAeOezITK6Mhj8bAicAE=",
+        "lastModified": 1796353221,
+        "narHash": "sha256-tKpgnniZzHs0eu/1P+dvZ2admRcLS/nXtul1D0QUlgg=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "65e6dc6424233dc80372f78d01e284978058c139",
+        "rev": "1928353e39033deab9c4e158c48ece41258878ce",
         "type": "github"
       },
       "original": {
