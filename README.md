@@ -270,7 +270,7 @@ nixos 项目中的脚本，语言优先级：
 集中在这两个文件：清单 `scripts/upstream.yml`（每个包的上游来源、当前版本、需要改写的站点文件与锚点）+ 工具 `scripts/upstream.py`。
 
 ```sh
-python3 scripts/upstream.py check  [name]    # release/doc：上游最新 tag vs 清单 current
+python3 scripts/upstream.py check  [name]    # release/doc：上游最新 tag vs 清单 current；版本盲 mirror：上游指纹 vs 本地文件
 python3 scripts/upstream.py audit  [name]    # mirror：box.d 本地文件 hash vs Nix 文件里记录的值
 python3 scripts/upstream.py fetch  <name>    # 按 upstream 模板下载镜像文件到 dest（缺文件时）
 python3 scripts/upstream.py hash   <name>    # 打印本地文件的 hash
@@ -290,6 +290,7 @@ python3 scripts/upstream.py update [name] [--write]             # 全流程：�
 - `passthru.updateScript` 由 `libs/prebuilt.nix` 的 `mkPrebuilt { updateScript = "<name>"; }` 统一接上（指向 `upstream.py bump <name> --write`；ferron / rustdesk / trunk / moli 走这条路）。
 - GitHub 取最新 tag 与下载资产走清单里的 `settings.proxy`（本机 7890）。
 - 工具自身支持从子目录或仓库外调用（先看 `$env.UPSTREAM_REPO`，再从 cwd 向上找 `scripts/upstream.yml`）。
+- 上游 URL 里没有版本位的条目（wechat 的腾讯直链、wanxiang 挂在 LTS tag 下的模型）比不了版本号，改成比上游内容指纹：`check` 发一次 HEAD（CDN 不认 HEAD 时用 `Range: bytes=0-0`），优先 `X-COS-META-MD5` / `Content-MD5` / 非分片 `ETag` 里的 md5，没有 hash 头就只比 `Content-Length` 并标注「仅比大小」（同尺寸重发检测不到）。与本地镜像文件一致就什么都不做；`update` 只在指纹变了才重下并改写 hash 行，`current` 保持 null。
 - **替换同名镜像文件后构建可能仍命中旧内容**：nix 的 fetcher cache 按 URL 记录，URL 不变（文件名不含版本，如 numa）时会沿用缓存结果，报 NAR hash mismatch。用 `nix build --refresh`（或 `--option tarball-ttl 0`）取新内容；文件名带版本号的条目（如 nushell 的 `nu-{v}-…`）换 URL 后天然避开。
 - 官方 release 的 `*-musl` 资产不一定是静态链接：用 `readelf -l <bin> | grep INTERP` 确认。duckdb 的 musl CLI 要 `/lib/ld-musl-x86_64.so.1`（NixOS 没有这个 loader，执行报 `cannot execute`），所以 duckdb 取 glibc 资产 + `autoPatchelfHook`。
 

@@ -5,6 +5,7 @@
 查上游最新版本、按 kind 算 hash、下载 mirror 产物、按行模板改写站点文件。
 
   python3 scripts/upstream.py check  [name]           release/doc：上游最新 tag vs 清单 current
+                                                     版本盲 mirror：上游内容指纹（HEAD 取的 md5/size）vs 本地镜像文件
   python3 scripts/upstream.py audit  [name]           mirror：本地文件 hash vs Nix 里记录的值
   python3 scripts/upstream.py hash   <name>           打印本地文件的 hash（按条目的 hash 类型）
   python3 scripts/upstream.py fetch  [name] [--force] 按 upstream 模板下载到 dest
@@ -22,6 +23,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -110,6 +112,103 @@ def hash_url(url: str) -> str:
     return run(["nix", "hash", "convert", "--hash-algo", "sha256", "--to", "sri", plain])
 
 
+# ── 上游指纹（版本盲条目：没有版本号可比，只有内容指纹可比）────
+
+MD5_HEADERS = ("x-cos-meta-md5", "content-md5", "x-amz-meta-md5")
+
+
+def parse_headers(raw: str) -> dict[str, str]:
+    """响应头 → 小写键字典；跟随重定向时只留最后一跳（每个 HTTP/ 行重置）。"""
+    out: dict[str, str] = {}
+    for line in raw.splitlines():
+        if line.upper().startswith("HTTP/"):
+            out = {}
+            continue
+        if ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        out[key.strip().lower()] = value.strip()
+    return out
+
+
+def response_headers(url: str) -> dict[str, str]:
+    """上游响应头。HEAD 最便宜；有的 CDN 不认 HEAD，再退 Range: bytes=0-0（只收 1 字节）。"""
+    p = proxy()
+    proxy_args = ["--proxy", p] if p else []
+    attempts = (
+        ["-fsSL", "-I", "-D", "-", "-o", "/dev/null"],
+        ["-fsSL", "-r", "0-0", "-D", "-", "-o", "/dev/null"],
+    )
+    for args in attempts:
+        r = subprocess.run(
+            ["curl", *proxy_args, "--max-time", "60", *args, url],
+            capture_output=True,
+            text=True,
+        )
+        parsed = parse_headers(r.stdout)
+        if r.returncode == 0 and "content-length" in parsed:
+            return parsed
+    raise ToolError(f"取不到上游响应头：{url}")
+
+
+def remote_fingerprint(url: str) -> dict:
+    """上游当前文件的内容指纹：md5（有就比字节）+ size（兜底只比大小）。
+
+    腾讯 COS 用 X-COS-META-MD5；S3 系的非分片 ETag 就是内容 md5（分片 ETag 带 -N 后缀）。
+    """
+    headers = response_headers(url)
+    md5 = None
+    for key in MD5_HEADERS:
+        if headers.get(key):
+            md5 = headers[key].strip().strip('"').lower()
+            break
+    if md5 is None:
+        md5 = (headers.get("etag") or "").strip().strip('"').lower()
+    if md5 and not re.fullmatch(r"[0-9a-f]{32}", md5):
+        md5 = None
+    size = headers.get("content-length", "")
+    return {"md5": md5, "size": int(size) if size.isdigit() else None}
+
+
+def file_md5(path: Path) -> str:
+    digest = hashlib.md5()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def probe_blind(entry: dict) -> dict:
+    """版本盲 mirror 条目的变化检测：上游指纹 vs 本地镜像文件。
+
+    state: ok / 可更新 / 缺本地文件 / 探测失败；basis: md5（比内容）或 size（仅比大小）。
+    """
+    url = (entry.get("upstream") or "").replace("{v}", str(entry.get("current") or ""))
+    if not url:
+        return {"state": "探测失败", "basis": None, "detail": "没配 upstream", "md5": None, "size": None}
+    try:
+        remote = remote_fingerprint(url)
+    except ToolError as exc:
+        return {"state": "探测失败", "basis": None, "detail": str(exc), "md5": None, "size": None}
+    if remote["md5"] is None and remote["size"] is None:
+        return {"state": "探测失败", "basis": None, "detail": "响应头既无 size 也无 hash", **remote}
+
+    if remote["md5"]:
+        basis, detail = "md5", f"md5 {remote['md5'][:9]}"
+    else:
+        basis, detail = "size", f"大小 {human_size(remote['size'])}"
+    out = {"basis": basis, "detail": detail, **remote}
+
+    local = local_file(entry)
+    if local is None:
+        return {**out, "state": "缺本地文件"}
+    if remote["size"] is not None and remote["size"] != local.stat().st_size:
+        return {**out, "state": "可更新"}
+    if basis == "md5" and file_md5(local) != remote["md5"]:
+        return {**out, "state": "可更新"}
+    return {**out, "state": "ok"}
+
+
 # ── 产物路径 ────────────────────────────────────────────────
 
 def dest_path(entry: dict) -> Path | None:
@@ -149,8 +248,9 @@ def unversioned_file(entry: dict) -> bool:
 def versionless_mirror(entry: dict) -> bool:
     """mirror 条目的上游地址里没有版本位（wechat 的腾讯直链）。
 
-    这类条目查不到"最新版本号"，能刷新的只有上游当前那个文件本身：update/bump
-    退化为「重新下载 + 重算 hash」，清单 current 保持 null（版本串无从得知）。
+    这类条目查不到「最新版本号」，变化检测靠上游内容指纹（probe_blind：
+    一次 HEAD 比 md5/size，不下载），只有指纹变了才重新下载并重算 hash；
+    版本串无从得知，清单 current 保持 null。
     """
     return entry.get("kind") == "mirror" and "{v}" not in (entry.get("upstream") or "")
 
@@ -308,15 +408,27 @@ def latest_tag(entry: dict) -> str | None:
 
 
 def stale_entries(verbose: bool) -> list[dict]:
-    """可更新条目：判定与 check 同一套（pinned-tag、无 repo 的 mirror 一律不参与）。"""
+    """可更新条目：判定与 check 同一套。
+
+    repo 条目比版本号；版本盲的 mirror 条目（上游 URL 里没有 {v}，如 wechat）比内容指纹；
+    pinned-tag、没配 upstream 的条目一律不参与。
+    """
     out = []
     for name in all_names():
         entry = get_entry(name)
-        pinned = bool(entry.get("pinned-tag"))
-        blind = entry.get("kind") == "mirror" and not entry.get("repo")
-        if pinned or blind:
+        if entry.get("kind") == "mirror" and versionless_mirror(entry) and entry.get("upstream"):
             if verbose:
-                print(f"  跳过 {name}（{'pinned-tag' if pinned else '无 repo，不查版本'}）")
+                print(f"  探测 {name}：", end="", flush=True)
+            probe = probe_blind(entry)
+            if verbose:
+                print(f"{probe['detail']} {probe['state']}")
+            if probe["state"] not in ("可更新", "缺本地文件"):
+                continue
+            out.append({"name": name, "entry": entry, "latest": "", "probe": probe})
+            continue
+        if entry.get("pinned-tag"):
+            if verbose:
+                print(f"  跳过 {name}（pinned-tag）")
             continue
         current = str(entry.get("current") or "")
         if verbose:
@@ -336,6 +448,11 @@ def stale_entries(verbose: bool) -> list[dict]:
             continue
         out.append({"name": name, "entry": entry, "latest": latest})
     return out
+
+
+def target_label(t: dict) -> str:
+    """扫描结果的一行标签：repo 条目显示目标版本，版本盲条目显示上游指纹。"""
+    return t["probe"]["detail"] if t.get("probe") else t["latest"]
 
 
 def target_version(entry: dict, to: str | None) -> str:
@@ -361,8 +478,22 @@ def cmd_check(name: str | None) -> None:
     print("条目               当前          上游最新      状态")
     for n in names:
         entry = get_entry(n)
+        if entry.get("kind") == "mirror" and versionless_mirror(entry) and entry.get("upstream"):
+            # 版本盲（URL 里没有 {v}）：版本号无从得知，改比上游内容指纹（一次 HEAD，不下载）
+            probe = probe_blind(entry)
+            if probe["state"] == "探测失败":
+                print(pad(n, 18) + pad(str(entry.get("current") or "-"), 14) + pad("-", 14) + f"探测失败：{probe['detail']}")
+                continue
+            state = probe["state"] + ("（仅比大小）" if probe["basis"] == "size" else "")
+            print(
+                pad(n, 18)
+                + pad(str(entry.get("current") or "-"), 14)
+                + pad(probe["detail"], 14)
+                + state
+            )
+            continue
         if entry.get("kind") == "mirror" and not entry.get("repo"):
-            # 不静默：漏填 repo 的条目要看得见（vivaldi/wechat 属设计内，上游不在 GitHub）
+            # 不静默：漏填 repo 的条目要看得见（上游不在 GitHub 时属设计内）
             print(pad(n, 18) + pad(entry.get("current") or "-", 14) + pad("-", 14) + "无 repo，不查版本")
             continue
         if entry.get("pinned-tag"):
@@ -431,7 +562,10 @@ def cmd_fetch(name: str | None, force: bool) -> None:
         if not entry.get("upstream"):
             print(f"{x['name']}：没配 upstream，跳过")
             continue
-        print(f"{x['name']}：{entry.get('current')} -> {x['latest']}")
+        if x.get("probe"):
+            print(f"{x['name']}：{x['probe']['detail']} {x['probe']['state']}")
+        else:
+            print(f"{x['name']}：{entry.get('current')} -> {x['latest']}")
         download({**entry, "current": x["latest"]}, x["latest"], unversioned_file(entry) or force)
 
 
@@ -499,9 +633,18 @@ def bump_entry(name: str, version: str, write: bool, force: bool) -> None:
     if kind == "mirror":
         if not version and not versionless_mirror(entry):
             raise ToolError(f"{name} 清单没有 current，按需用 --to 指定版本")
-        # 版本变了（或 --force）先取新版文件；文件名不含 {v} 的条目同名覆盖，必须 force。
-        # 版本less 条目（上游 URL 里没有 {v}）无从比较版本，每次都重取上游当前文件。
-        if version != current or force or versionless_mirror(entry):
+        versionless = versionless_mirror(entry)
+        probe = None
+        if versionless:
+            # 版本盲条目：先比上游内容指纹，与本地镜像文件一致就什么都不做（wechat 一次 317MB）
+            probe = probe_blind(entry)
+            print(f"  上游指纹：{probe['detail']}（{probe['state']}）")
+            if probe["state"] == "ok" and not force:
+                print("  与本地镜像文件一致，跳过下载与改写")
+                return
+        # 版本变了（或 --force、或版本盲条目指纹已变）先取新版文件；
+        # 文件名不含 {v} 的条目同名覆盖，必须 force。
+        if version != current or force or versionless:
             if not entry.get("upstream"):
                 raise ToolError(f"{name} 没配 upstream，无法下载；手工放好文件后再 bump")
             if not write:
@@ -510,8 +653,13 @@ def bump_entry(name: str, version: str, write: bool, force: bool) -> None:
             download(
                 {**entry, "current": version},
                 version,
-                versionless_mirror(entry) or version == current or force or unversioned_file(entry),
+                versionless or version == current or force or unversioned_file(entry),
             )
+            fetched = dest_path({**entry, "current": version})
+            if probe and probe.get("md5") and fetched and fetched.exists():
+                got = file_md5(fetched)
+                if got != probe["md5"]:
+                    print(f"  ⚠ 下载文件 md5 {got[:12]} 与上游头 {probe['md5'][:12]} 不一致（CDN 陈旧缓存？）")
         path = dest_path({**entry, "current": version})
         if path is None or not path.exists():
             raise ToolError(f"本地文件不存在：{path}；先 python3 scripts/upstream.py fetch {name}")
@@ -562,7 +710,7 @@ def cmd_bump(name: str | None, to: str | None, write: bool, force: bool) -> None
     print("可更新：" + ", ".join(t["name"] for t in targets))
     for t in targets:
         print()
-        print(f"== {t['name']}（{t['entry'].get('kind')}）{t['entry'].get('current')} → {t['latest']} ==")
+        print(f"== {t['name']}（{t['entry'].get('kind')}）{t['entry'].get('current')} → {target_label(t)} ==")
         try:
             bump_entry(t["name"], t["latest"], write, force)
         except ToolError as exc:
@@ -588,7 +736,7 @@ def cmd_update(name: str | None, write: bool, force: bool) -> None:
     failed = []
     for t in targets:
         print()
-        print(f"== {t['name']}（{t['entry'].get('kind')}）{t['entry'].get('current')} → {t['latest']} ==")
+        print(f"== {t['name']}（{t['entry'].get('kind')}）{t['entry'].get('current')} → {target_label(t)} ==")
         try:
             bump_entry(t["name"], t["latest"], write, force)
         except ToolError as exc:
@@ -612,7 +760,7 @@ def main(argv: list[str]) -> int:
     sub = parser.add_subparsers(dest="cmd")
 
     for cmd, help_text in (
-        ("check", "release/doc：上游最新 tag vs 清单 current"),
+        ("check", "release/doc：上游最新 tag vs 清单 current；版本盲 mirror：上游指纹 vs 本地文件"),
         ("audit", "mirror：本地文件 hash vs Nix 里记录的值"),
     ):
         p = sub.add_parser(cmd, help=help_text)
