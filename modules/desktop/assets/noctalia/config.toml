@@ -32,6 +32,12 @@ directory = "~/Pictures/wallpaper"
 [lockscreen]
 transition = [ "zoom" ]
 
+# 全局动画速度：duration ÷ speed。2.0 把启动器/面板展开从 200ms 压到 100ms——
+# 观感接近直接出现，同时状态栏面板、状态栏滑出的过渡仍在（全关是 enabled = false，
+# 那个键没有 per-panel 粒度，会连状态栏一起停掉）。
+[shell.animation]
+speed = 2.0
+
 [shell.panel]
 # 1.5px：1px 在圆角弧线处会被抗锯齿吃成断续的毛边，1.5 起弧线才连贯
 borders      = true
