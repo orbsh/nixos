@@ -105,8 +105,8 @@ binds {
     Alt+grave  { spawn-sh "noctalia msg panel-open launcher /mr"; }
     // herdr agent/workspace 切换：/h 直达，回车 focus
     Alt+Space  { spawn-sh "noctalia msg panel-open launcher /h"; }
-    // 通知补点：跳到最近一条通知的发起处（读 ~/.cache/notify-jump/latest.json，
-    // 不经过通知守护进程的 IPC）
+    // 通知补点：跳到最近一条还没点过的通知（队列存在 ~/.cache/notify-jump/pending.db，
+    // 出栈式，可以一条一条往回点）
     Mod+Tab  { spawn-sh "python3 $HOME/.config/notify-jump/jump.py latest"; }
     // 清空所有悬着的通知：消息没有时限，不会被自动收走，攒够了手动清
     Mod+Shift+Tab  { spawn-sh "noctalia msg notification-clear-active"; }

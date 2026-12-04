@@ -4,11 +4,91 @@
 只有这里碰桌面会话（niri + 会话总线）。jump.py 是跳转核心（窗口目标 + provider 分发），
 providers/ 是各工具自己的内部跳转（herdr 的 pane/workspace 等）。
 """
+import contextlib
 import glob
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
+import time
+
+# ── 待处理通知队列 ────────────────────────────────────────────
+#
+# 为什么是 SQLite 而不是一个 json 文件：这个队列有两条独立的写入路径 —— 守护进程记
+# 「新来的 / 关掉的」，jump.py 记「我跳过这条了」。整文件读-改-写在这种双写下会丢条目；
+# 而一条通知关掉只是「删一行」，不该重写整个列表。
+DB_PATH = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"),
+                       "notify-jump", "pending.db")
+PENDING_MAX_AGE_S = 600
+
+
+def _connect():
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=5)
+    conn.execute("PRAGMA journal_mode=WAL")  # 守护进程写着，jump.py 也能读
+    conn.execute("CREATE TABLE IF NOT EXISTS pending ("
+                 "id INTEGER PRIMARY KEY, target TEXT NOT NULL, ts REAL NOT NULL)")
+    return conn
+
+
+@contextlib.contextmanager
+def _conn():
+    conn = _connect()
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def remember(notif_id, target, now=None):
+    """记一条还能跳的通知（同一 id 重复记只覆盖）。"""
+    if not notif_id or not target:
+        return
+    try:
+        with _conn() as conn:
+            conn.execute("INSERT OR REPLACE INTO pending (id, target, ts) VALUES (?,?,?)",
+                         (int(notif_id), target, time.time() if now is None else now))
+    except (sqlite3.Error, TypeError, ValueError):
+        pass
+
+
+def forget(notif_id):
+    """这条通知已经不在屏幕上了（关掉/被点了）。"""
+    try:
+        with _conn() as conn:
+            conn.execute("DELETE FROM pending WHERE id=?", (int(notif_id),))
+    except (sqlite3.Error, TypeError, ValueError):
+        pass
+
+
+def clear_pending():
+    """清空整条队列（守护进程启动时用：它拿不到启动前那些通知的 id）。"""
+    try:
+        with _conn() as conn:
+            conn.execute("DELETE FROM pending")
+    except sqlite3.Error:
+        pass
+
+
+def take_pending(max_age=PENDING_MAX_AGE_S, now=None):
+    """取走最新一条并出栈，返回 (id, target)；没有可跳的就 None。
+
+    出栈是为了让 Mod+Tab 能一条一条往回点：跳过的不会再出现。
+    """
+    now = time.time() if now is None else now
+    try:
+        with _conn() as conn:
+            conn.execute("DELETE FROM pending WHERE ts < ?", (now - max_age,))
+            row = conn.execute(
+                "SELECT id, target FROM pending ORDER BY ts DESC LIMIT 1").fetchone()
+            if row is None:
+                return None
+            conn.execute("DELETE FROM pending WHERE id=?", (row[0],))
+        return int(row[0]), row[1]
+    except sqlite3.Error:
+        return None
 
 
 def which(name):

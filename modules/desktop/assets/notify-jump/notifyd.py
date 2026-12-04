@@ -112,7 +112,7 @@ class Notifyd:
         self.notifs[notif_id] = (target, now)
         if replaces:
             self.notifs[replaces] = (target, now)
-        jump.record_latest(target, notif_id)  # Mod+Tab 读它（并靠 id 关掉这条通知）
+        jump.lib.remember(notif_id, target)  # Mod+Tab 的待办队列（出栈式，一条一条往回点）
         self.prune(now)
         log.info("notif %d -> %s", notif_id, target)
 
@@ -133,7 +133,9 @@ class Notifyd:
     def on_closed(self, msg):
         args = msg.get_args_list()
         if args:
-            self.notifs.pop(int(args[0]), None)
+            nid = int(args[0])
+            self.notifs.pop(nid, None)
+            jump.lib.forget(nid)  # 已经不在屏幕上了，别再让 Mod+Tab 去点它
 
     # ── 辅助 ─────────────────────────────────────────────────
     def pid_of(self, sender):
@@ -174,6 +176,7 @@ def main(argv):
     monitor.call_blocking(DBUS_NAME, DBUS_PATH, "org.freedesktop.DBus.Monitoring",
                           "BecomeMonitor", "asu", (rules, 0))
     daemon = Notifyd(lookup)
+    jump.lib.clear_pending()  # 启动前那些通知的 id 拿不到，队列只能从零开始
     monitor.add_message_filter(daemon.filter)
 
     loop = GLib.MainLoop()

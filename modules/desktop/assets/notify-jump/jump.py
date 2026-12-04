@@ -13,24 +13,18 @@ agent:/workspace:，将来的 zellij/tmux 会话……）全部交给
 （见 lib.ancestry_window）。全都没有就返回 None：通知照发，只是点击不承诺跳转。
 
 命令行：
-    jump.py latest                      跳到最近一条通知的发起处
+    jump.py latest                      跳到还没点过的通知，一条一条往回
     jump.py window:97 | agent:w1:p3 | workspace:w1
 """
 import importlib.util
-import json
 import os
 import sys
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.expanduser("~/.config/notify-jump"))
 import lib  # noqa: E402
 
 PROVIDER_DIR = os.path.join(os.path.expanduser("~"), ".config/notify-jump/providers")
-CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"),
-                     "notify-jump")
-LATEST_JSON = os.path.join(CACHE, "latest.json")
-LATEST_MAX_AGE_S = 600
 
 _providers = None
 
@@ -97,52 +91,21 @@ def focus(target):
     return False
 
 
-def record_latest(target, notif_id=None):
-    """登记最近一条可跳转通知的目标和通知 id（键盘触发读它，跳完顺手关掉）。"""
-    if not target:
-        return
-    try:
-        os.makedirs(CACHE, exist_ok=True)
-        tmp = LATEST_JSON + ".tmp"
-        entry = {"target": target, "ts": time.time()}
-        if notif_id:
-            entry["id"] = int(notif_id)
-        with open(tmp, "w") as handle:
-            json.dump(entry, handle)
-        os.replace(tmp, LATEST_JSON)
-    except OSError:
-        pass
-
-
-def latest_entry(max_age=LATEST_MAX_AGE_S):
-    try:
-        with open(LATEST_JSON) as handle:
-            data = json.load(handle)
-    except (OSError, json.JSONDecodeError):
-        return None
-    try:
-        age = time.time() - float(data.get("ts") or 0)
-    except (TypeError, ValueError):
-        return None
-    if age > max_age or not data.get("target"):
-        return None
-    return data
-
-
-def latest_target(max_age=LATEST_MAX_AGE_S):
-    entry = latest_entry(max_age)
-    return entry.get("target") if entry else None
-
-
 def main(argv):
     if not argv:
         sys.exit("usage: jump.py latest | window:<id> | <provider target>")
-    entry = latest_entry() if argv[0] == "latest" else None
-    target = entry.get("target") if entry else argv[0]
+    if argv[0] != "latest":
+        focus(argv[0])
+        return 0
+    entry = lib.take_pending()  # 出栈：点过的不再出现，于是能一条一条往回点
+    if entry is None:
+        return 0
+    notif_id, target = entry
     jumped = focus(target)
     # 键盘补点没有「点击」这个语义，通知守护进程不会自己收走 toast：跳完顺手关掉。
-    if jumped and entry:
-        lib.close_notification(entry.get("id"))
+    if jumped:
+        lib.close_notification(notif_id)
+        lib.forget(notif_id)
     return 0
 
 
