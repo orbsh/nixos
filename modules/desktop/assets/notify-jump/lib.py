@@ -20,7 +20,12 @@ import time
 # 而一条通知关掉只是「删一行」，不该重写整个列表。
 DB_PATH = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"),
                        "notify-jump", "pending.db")
-PENDING_MAX_AGE_S = 600
+
+# 队列只在通知真的消失时删行：jump.py 取走一条、守护进程收到 NotificationClosed 删
+# 一条、守护进程启动时清空。不按时间淘汰 —— toast 是 -t 0（一直留到你清），按时间清
+# 队列只会让「屏幕上还看得见、Mod+Tab 却按不动」变成常态。条数上界只是兜底：通知没
+# 被关掉就丢了（通知服务器重启之类）时，不至于让陈旧目标永远排在队首。
+PENDING_MAX_ROWS = 200
 
 
 def _connect():
@@ -50,6 +55,9 @@ def remember(notif_id, target, now=None):
         with _conn() as conn:
             conn.execute("INSERT OR REPLACE INTO pending (id, target, ts) VALUES (?,?,?)",
                          (int(notif_id), target, time.time() if now is None else now))
+            conn.execute("DELETE FROM pending WHERE id IN ("
+                         "SELECT id FROM pending ORDER BY ts DESC LIMIT -1 OFFSET ?)",
+                         (PENDING_MAX_ROWS,))
     except (sqlite3.Error, TypeError, ValueError):
         pass
 
@@ -72,15 +80,14 @@ def clear_pending():
         pass
 
 
-def take_pending(max_age=PENDING_MAX_AGE_S, now=None):
+def take_pending():
     """取走最新一条并出栈，返回 (id, target)；没有可跳的就 None。
 
-    出栈是为了让 Mod+Tab 能一条一条往回点：跳过的不会再出现。
+    出栈是为了让 Mod+Tab 能一条一条往回点：跳过的不会再出现。这里不看时间 —— 一条
+    通知只要还在屏幕上，它就还值得跳。
     """
-    now = time.time() if now is None else now
     try:
         with _conn() as conn:
-            conn.execute("DELETE FROM pending WHERE ts < ?", (now - max_age,))
             row = conn.execute(
                 "SELECT id, target FROM pending ORDER BY ts DESC LIMIT 1").fetchone()
             if row is None:

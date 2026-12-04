@@ -47,6 +47,9 @@ def send(argv, target):
     cmd += strip_timeout(list(argv))
     cmd += ["-t", NEVER_EXPIRE]
     try:
-        subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+        # libnotify 带 -A 时要等到「动作被选中」才退出（并把动作键打到 stdout）。这个等
+        # 待是给调用方看结果的，而桌面上的 toast 在 Notify 返回时就已经落地了 —— 等两
+        # 秒就掐掉子进程，免得每轮结束的 hook 陪着挂到超时。
+        subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=2)
     except (OSError, subprocess.SubprocessError):
         pass

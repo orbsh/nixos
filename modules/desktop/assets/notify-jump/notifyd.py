@@ -19,7 +19,6 @@ Noctalia、mako、dunst 还是 swaync 都无所谓，只要它按规范发 Actio
 import logging
 import os
 import sys
-import time
 
 import dbus
 import dbus.bus
@@ -35,7 +34,9 @@ DBUS_PATH = "/org/freedesktop/DBus"
 NOTIFY_IFACE = "org.freedesktop.Notifications"
 TARGET_HINT = "x-jump-target"
 ACTION_DEFAULT = "default"
-NOTIF_TTL_S = 3600
+# 点击映射只按条数封顶。toast 是 -t 0（一直留到你清），按时间丢掉映射就会让「屏幕上
+# 还看得见、点了却什么都不发生」变成常态 —— 映射的寿命必须跟着它指向的那个 toast。
+CLICK_MAP_MAX = 500
 PID_CACHE_MAX = 512
 
 log = logging.getLogger("notify-jumpd")
@@ -53,7 +54,7 @@ class Notifyd:
     def __init__(self, lookup):
         self.lookup = lookup
         self.pending = {}   # (caller, serial) -> (target, replaces_id)
-        self.notifs = {}    # notif_id -> (target, ts)
+        self.notifs = {}    # notif_id -> target（点击时用；toast 还在就留着）
         self.pids = {}      # bus name -> pid
 
     # ── 总线事件 ──────────────────────────────────────────────
@@ -108,12 +109,11 @@ class Notifyd:
         if not target:
             log.debug("notif %d has no jump target", notif_id)
             return
-        now = time.time()
-        self.notifs[notif_id] = (target, now)
+        self.notifs[notif_id] = target
         if replaces:
-            self.notifs[replaces] = (target, now)
+            self.notifs[replaces] = target
         jump.lib.remember(notif_id, target)  # Mod+Tab 的待办队列（出栈式，一条一条往回点）
-        self.prune(now)
+        self.prune()
         log.info("notif %d -> %s", notif_id, target)
 
     def on_action(self, msg):
@@ -127,8 +127,8 @@ class Notifyd:
         if not entry:
             log.debug("action on unknown notif %d", notif_id)
             return
-        log.info("clicked notif %d -> %s", notif_id, entry[0])
-        jump.focus(entry[0])
+        log.info("clicked notif %d -> %s", notif_id, entry)
+        jump.focus(entry)
 
     def on_closed(self, msg):
         args = msg.get_args_list()
@@ -154,10 +154,10 @@ class Notifyd:
         self.pids[sender] = pid
         return pid or None
 
-    def prune(self, now):
-        stale = [nid for nid, (_t, ts) in self.notifs.items() if now - ts > NOTIF_TTL_S]
-        for nid in stale:
-            self.notifs.pop(nid, None)
+    def prune(self):
+        """点击映射只按条数封顶（dict 保持插入顺序，从头删最老的）。"""
+        while len(self.notifs) > CLICK_MAP_MAX:
+            self.notifs.pop(next(iter(self.notifs)))
 
 
 def main(argv):

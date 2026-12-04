@@ -91,12 +91,43 @@ def pane_target(pane):
     return "workspace:" + ws if ws else None
 
 
+def _shared_prefix(a, b):
+    """两个绝对路径共同到第几段（按目录边界数，不切字符串）。"""
+    depth = 0
+    for x, y in zip(a.split("/"), b.split("/")):
+        if x != y:
+            break
+        depth += 1
+    return depth
+
+
 def cwd_target(cwd):
-    hits = [a for a in agents() if cwd in (a.get("cwd"), a.get("foreground_cwd"))]
-    if not hits:
-        return None
-    hits.sort(key=lambda a: (bool(a.get("focused")), a.get("state_change_seq") or 0))
-    return "agent:" + hits[-1]["pane_id"]
+    """会话目录 → 它的 pane：精确相等之外，会话目录落在 pane 目录下面也算命中。
+
+    hermes 会话常开在 pane 仓库的子目录里（…/aura/crates/aura 之于 …/aura），按相等比
+    就漏了。只在「会话目录在 pane 目录之下」这个方向放宽 —— 反过来（pane 比会话更
+    深）认领等于让 /home/master 这种公共上级一次命中一串 pane。多处命中时精确相等
+    优先，其次共同路径越长越优先，再按 pane 自己记的 focused / 活跃程度。
+    """
+    wanted = os.path.normpath(cwd).rstrip("/")
+    best = None
+    for agent in agents():
+        for pane_cwd in (agent.get("foreground_cwd"), agent.get("cwd")):
+            if not pane_cwd:
+                continue
+            pane = os.path.normpath(pane_cwd).rstrip("/")
+            if not pane:
+                continue  # pane 的 cwd 就是 /：它不是任何东西的前缀
+            if pane == wanted:
+                depth = 1 << 30
+            elif wanted.startswith(pane + "/"):
+                depth = _shared_prefix(pane, wanted)
+            else:
+                continue
+            key = (depth, bool(agent.get("focused")), agent.get("state_change_seq") or 0)
+            if best is None or key > best[0]:
+                best = (key, agent)
+    return "agent:" + best[1]["pane_id"] if best else None
 
 
 def resolve_env(env):
