@@ -12,13 +12,12 @@
 # exec，行里多一列 value 会被当成描述显示出来。所以这里重跑一次 list，用 (title, desc)
 # 精确匹配出 value —— 数据源相同，只要菜单没关就必然命中。
 # 仅用 Python 标准库；外部依赖 herdr 命令。
-import concurrent.futures
 import glob
 import importlib
 import json
 import os
-import re
 import shutil
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -69,104 +68,55 @@ def _run_herdr(*args):
         return None
 
 
-def git_status(path):
-    """短 git 状态：'分支 ↓1↑1+1-2~3' / '分支' / ''（非 git 目录）。
+SOCKET = os.environ.get("HERDR_SOCKET_PATH") or os.path.join(
+    os.path.expanduser("~"), ".config/herdr/herdr.sock")
 
-    符号：↓ 落后 upstream、↑ 领先 upstream、+ 暂存新增、- 暂存删除、
-    ~ 暂存修改；N 为计数。
 
-    只起一个 git：porcelain v2 的 `--branch` 把分支名与 ahead/behind 一起给出，
-    以前是 `status` + `branch --show-current` 两次启动，八行就是十六个子进程。
+def _snapshot_socket():
+    """直接问 herdr 的 API socket 要一次运行时快照。
+
+    CLI（`herdr api snapshot`）每跑一次都要 bash → python → 真二进制，实测 81ms；
+    同一条请求走 socket 是 3ms。协议由 `herdr api schema` 公布（protocol 22）：
+    一行 JSON 请求 `{"id","method":"session.snapshot","params":{}}`，一行 JSON 回答。
+    任何异常都返回 None，交给 CLI 兜底。
     """
-    git = _which("git")
-    if not git or not path:
-        return ""
     try:
-        r = subprocess.run([git, "-C", path, "status", "--porcelain=v2", "--branch"],
-                           capture_output=True, text=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    if r.returncode != 0:
-        return ""
-    branch = ""
-    counts = {"↓": 0, "↑": 0, "+": 0, "-": 0, "~": 0}
-    for line in r.stdout.splitlines():
-        if line.startswith("# branch.head "):
-            head = line[len("# branch.head "):].strip()
-            branch = "" if head == "(detached)" else head
-            continue
-        if line.startswith("# branch.ab "):
-            m = re.match(r"# branch\.ab \+(\d+) -(\d+)", line)
-            if m:
-                counts["↑"] += int(m.group(1))
-                counts["↓"] += int(m.group(2))
-            continue
-        if line.startswith("#"):
-            continue
-        if line.startswith("? "):  # 未跟踪：v1 里是 ?? ，原来记在 X 列（+）
-            counts["+"] += 1
-            continue
-        if line[:2] not in ("1 ", "2 ", "u "):
-            continue
-        fields = line.split(" ", 2)
-        if len(fields) < 2 or len(fields[1]) != 2:
-            continue
-        x, y = fields[1][0], fields[1][1]  # X=暂存区状态，Y=工作区状态
-        if x in "A?":
-            counts["+"] += 1
-        elif x == "D":
-            counts["-"] += 1
-        elif x in "MRT":
-            counts["~"] += 1
-        if y == "A":
-            counts["+"] += 1
-        elif y == "D":
-            counts["-"] += 1
-        elif y in "MRT":
-            counts["~"] += 1
-    symbols = "".join(f"{k}{v}" for k, v in counts.items() if v)
-    return f"{branch} {symbols}".strip()
-
-
-def _git_statuses(paths):
-    """path → 短 git 状态；同一路径只查一次，多条并发跑。
-
-    串行时每个仓库约 6ms，八个候选就是 46ms；并发后是其中最慢的一个。
-    """
-    uniq = [p for p in dict.fromkeys(paths) if p]
-    if not uniq:
-        return {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(uniq))) as pool:
-        return dict(zip(uniq, pool.map(git_status, uniq)))
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(1.0)
+            s.connect(SOCKET)
+            s.sendall(b'{"id":"herdr-menu","method":"session.snapshot","params":{}}\n')
+            buf = b""
+            while b"\n" not in buf:
+                chunk = s.recv(65536)
+                if not chunk:
+                    return None
+                buf += chunk
+    except OSError:
+        return None
+    try:
+        reply = json.loads(buf.split(b"\n", 1)[0])
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    snap = (reply.get("result") or {}).get("snapshot")
+    return snap if isinstance(snap, dict) else None
 
 
 def _snapshot():
     """agents / workspaces / panes 一次取回。
 
-    以前是 `herdr agent list` + `herdr workspace list` + `herdr pane list` 三次：
-    herdr 是 exec 到 python 的壳，每次冷启动 ~75ms，三次就把 235ms 花在同一份
-    运行时状态上。`herdr api snapshot` 一次给全（实测 81ms）。
+    以前是 `herdr agent list` + `workspace list` + `pane list` 三次：herdr 是
+    exec 到 python 的壳，每次冷启动 ~75ms，三次就把 235ms 花在同一份运行时状态上。
+    现在先走 socket（3ms），socket 不可用（版本变、路径变、session 没起）时退回
+    `herdr api snapshot`（81ms）——启动器宁慢也不该空着。
     """
+    snap = _snapshot_socket()
+    if snap is not None:
+        return snap
     data = _run_herdr("api", "snapshot")
     if data is None:
         return None
     snap = (data.get("result") or {}).get("snapshot")
     return snap if isinstance(snap, dict) else None
-
-
-def _pane_cwd_map(panes):
-    """workspace_id → 首个 pane 的 cwd（无 agent 的 workspace 只能从 pane 反查）。"""
-    cwd_map = {}
-    for p in panes or []:
-        ws = p.get("workspace_id")
-        cwd = p.get("cwd")
-        if ws and cwd and ws not in cwd_map:
-            cwd_map[ws] = cwd
-    return cwd_map
-
-
-def _ws_cwd(ws, cwd_map):
-    return cwd_map.get(ws.get("workspace_id")) or ws.get("label")
 
 
 def _mru_order():
@@ -188,12 +138,8 @@ def _rows():
         return []
     agents = snap.get("agents") or []
     occupied = {a.get("workspace_id") for a in agents if a.get("workspace_id")}
-    cwd_map = _pane_cwd_map(snap.get("panes") or [])
     others = [ws for ws in (snap.get("workspaces") or [])
               if ws.get("workspace_id") not in occupied]
-    # git 状态是这里唯一还要起子进程的东西：先收齐目录，一次并发查完。
-    git_of = _git_statuses([a.get("cwd") or "" for a in agents]
-                           + [_ws_cwd(ws, cwd_map) or "" for ws in others])
     rows = []
     for a in agents:
         cwd = a.get("cwd") or ""
@@ -201,18 +147,13 @@ def _rows():
         mark = "* " if a.get("focused") else "  "
         a_type = a.get("agent")
         text = f"{mark}{cwd_short}" + (f" <{a_type}>" if a_type else "")
-        sub = " -- ".join(s for s in [a.get("agent_status") or "unknown",
-                                      git_of.get(cwd, "")] if s)
+        sub = a.get("agent_status") or "unknown"
         rows.append((text, sub, f"agent:{a.get('pane_id')}",
                      a.get("agent_status") or "unknown"))
     for ws in others:
         status = ws.get("agent_status") or "unknown"
-        sub = " -- ".join(s for s in [status,
-                                      git_of.get(_ws_cwd(ws, cwd_map) or "", "")]
-                          if s)
-        mark = "* " if ws.get("focused") else "  "
-        rows.append((f"{mark}{ws['label']}", sub,
-                     f"workspace:{ws['workspace_id']}", status))
+        rows.append((f"{'* ' if ws.get('focused') else '  '}{ws['label']}",
+                     status, f"workspace:{ws['workspace_id']}", status))
     mru = _mru_order()
     # 排序：当前项（* 开头）永远排最后——它已经在屏幕上，跳到它等于没动作；
     # 其余先按状态分组（done → blocked → working → 其余），组内按 MRU（最近跳过的
