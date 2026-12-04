@@ -74,6 +74,21 @@ in {
       ({config, lib, ...}: {
         home.packages = [mudra mudrad];
 
+        # 把 mudra 注册成 URL handler：其它应用 / xdg-open 里的 http(s) 链接交给
+        # `mudra open %u`，落进守护进程记的"当前 ctx"。不进启动器（NoDisplay）——
+        # 它不是应用，是一个动词。默认指向与否在 desktop/units/home-xdg.nix 里定。
+        xdg.dataFile."applications/mudra-url.desktop".text = ''
+          [Desktop Entry]
+          Type=Application
+          Name=mudra
+          Comment=open a url as a --app page in mudra
+          Exec=${mudra}/bin/mudra open %u
+          MimeType=x-scheme-handler/http;x-scheme-handler/https;
+          NoDisplay=true
+          Terminal=false
+          StartupNotify=false
+        '';
+
         home.file.".config/mudra" =
           if developMode then {
             # 工作站开发模式：单符号链接指向本地开发目录（out-of-store，改代码即生效）

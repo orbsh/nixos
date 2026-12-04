@@ -17,6 +17,10 @@ let
   # 浏览器
   browser = "vivaldi-stable.desktop";
 
+  # 网址协议交给 mudra（每页一个 --app 窗口，落进它记的"当前 ctx"）。desktop 项
+  # 由 desktop/units/mudra.nix 装；本地 .html 与 mailto 仍归 browser。
+  urlHandler = "mudra-url.desktop";
+
   # 电子书阅读器
   ebookReader = "com.github.johnfactotum.Foliate.desktop";
 
@@ -98,8 +102,8 @@ in
         "application/vnd.ms-powerpoint" = libreOfficeImpress;
 
         # 网址协议
-        "x-scheme-handler/http" = browser;
-        "x-scheme-handler/https"= browser;
+        "x-scheme-handler/http" = urlHandler;
+        "x-scheme-handler/https"= urlHandler;
         "x-scheme-handler/mailto" = browser;
 
         # 归档文件。类型名取 shared-mime-info 实际产出的（.tar.gz 是 x-compressed-tar、
