@@ -125,9 +125,8 @@ binds {
 
     // 把窗口挪到当前窗口旁边：开 /mr，选中一个窗口，把它挪到「按快捷键那一刻的当前窗口」
     // 的左边或右边（方向由打开时记下的 verb 决定，选中后回车执行）。
-    // Mod+< 与 Mod+> 在 us 布局上是 Shift+逗号/句号，所以按键名要带 Shift。
-    Mod+Shift+Comma  { spawn-sh "~/.config/picker/run open winmru move-left"; }
-    Mod+Shift+Period { spawn-sh "~/.config/picker/run open winmru move-right"; }
+    Mod+Comma  { spawn-sh "~/.config/picker/run open winmru move-left"; }
+    Mod+Period { spawn-sh "~/.config/picker/run open winmru move-right"; }
 
     // 应用启动器：Noctalia 内置 launcher（IPC 开关）
     Mod+Space  { spawn-sh "noctalia msg panel-toggle launcher"; }
@@ -167,8 +166,8 @@ binds {
     Mod+Shift+J  { move-window-down; }
     Mod+Shift+K  { move-window-up; }
     // 合并 / 拆出列
-    Mod+Comma        { consume-window-into-column; }
-    Mod+Period       { expel-window-from-column; }
+    Mod+Shift+Comma   { consume-window-into-column; }
+    Mod+Shift+Period  { expel-window-from-column; }
 
 
     Mod+Home      { focus-column-first; }

@@ -103,26 +103,25 @@ in
     };
 
     # 启动器流程的统一包（picker）：领域 provider（lk_*.py）＋ launcher 适配器（ad_*.py）
-    # ＋ 驱动器 cli.py。换 launcher 只改 ad_*.py，provider 与 cli 不动；目录整体部署，
-    # 文件之间直接 import（Python 会把脚本目录放进 sys.path）。
-    xdg.configFile."picker" = {
-      source = ../../assets/picker;
-      recursive = true;
-    };
-
-    # picker 的统一入口（launcher 的 command 与 exec 都走它）。
-    # 必须在包装里兜住两件事：
+    # ＋ 驱动器 cli.py。换 launcher 只写一个新的 ad_*.py，provider 与 cli 不动。
+    #
+    # 整目录由一个 derivation 出，run 入口在目录里生成 —— 目录源与同目录下的单文件条目
+    # 会打架，所以不拆成两条。入口必须兜住两件事：
     #   1) launcher 的 command/exec 走 `/bin/sh -lc`，登录 shell 的 PATH 里没有
     #      home-manager 的 profile（$USER 在那种环境里可能是空的，路径变成
     #      /etc/profiles/per-user//bin），裸 `python3` 会静默失败 —— 解释器用构建期绝对路径；
-    #   2) 脚本位置按 XDG_CONFIG_HOME 解析，不把 home 目录硬编码进包装。
-    xdg.configFile."picker/run" = {
-      executable = true;
-      text = ''
+    #   2) 不假设 XDG_CONFIG_HOME，按入口自身位置找 cli.py。
+    xdg.configFile."picker" = {
+      recursive = true;
+      source = pkgs.runCommand "picker" { } ''
+        mkdir -p $out
+        cp ${../../assets/picker}/*.py $out/
+        cat > $out/run <<'RUN'
         #!/bin/sh
         # 用法：run <providers|list|open|act|config> ...
-        cfg="''${XDG_CONFIG_HOME:-$HOME/.config}/picker"
-        exec ${pkgs.python3}/bin/python3 "$cfg/cli.py" "$@"
+        exec ${pkgs.python3}/bin/python3 "$(dirname "$0")/cli.py" "$@"
+        RUN
+        chmod +x $out/run
       '';
     };
 

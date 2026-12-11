@@ -6,7 +6,7 @@
   list <provider>                     launcher 的 command：输出条目行
   open <provider> [verb]              快捷键：记会话（锚点 + verb）再打开面板
   act <provider> [selection]          launcher 的 exec：还原条目并执行
-  config [adapter] [provider ...]     打印该适配器需要的配置片段
+  config [provider ...]               打印该适配器需要的配置片段（适配器用 --adapter 指定）
 
 会话记录（~/.cache/picker/session.json）不是多余的：launcher 打开的那一刻「当前窗口」
 就没有了——niri 实测，layer 面板持有键盘时没有任何窗口 is_focused。所以锚点必须在按键
