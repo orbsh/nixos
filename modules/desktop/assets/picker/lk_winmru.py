@@ -171,26 +171,27 @@ def move(win_id, anchor_id, side, dry=False):
     if m is None or a is None or m is a:
         core.note(f"move: bad ids win={win_id} anchor={anchor_id}")
         return
-    if m.get("is_floating"):
-        core.note(f"move: window {win_id} is floating, no column to move")
-        return
+
+    # 浮动窗口不在滚动布局里、没有列可挪：要让「挪到旁边」成立，先把它平铺
+    floating = bool(m.get("is_floating"))
 
     if dry:
         mc, ac = _col(m), _col(a)
-        edge = None if (mc is None or ac is None) else (ac + 1 if side == "right" else ac - 1)
-        print(f"# side={side} target=#{win_id} col={mc} anchor=#{anchor_id} col={ac} "
-              f"ws={m.get('workspace_id')}/{a.get('workspace_id')}")
+        print(f"# side={side} target=#{win_id} ws={m.get('workspace_id')} col={mc} "
+              f"anchor=#{anchor_id} ws={a.get('workspace_id')} col={ac}")
+        if floating:
+            print(f"niri action move-window-to-tiling --id {win_id}")
         if m.get("workspace_id") != a.get("workspace_id"):
-            ao = _output(a.get("workspace_id"))
-            print(f"niri action move-window-to-monitor --id {win_id} {ao}")
+            print(f"niri action move-window-to-monitor --id {win_id} {_output(a.get('workspace_id'))}")
             print(f"niri action move-window-to-workspace {_ws_idx(a.get('workspace_id'))} "
                   f"--window-id {win_id} --focus false")
         print(f"niri action focus-window --id {win_id}")
-        if edge is not None and mc != ac:
-            print("# 逐步 " + ("move-column-left" if mc > edge else "move-column-right")
-                  + f" 直到列 {edge}")
+        print(f"# 逐步移动目标列直到与锚点相邻（mc == ac±1），每步重读布局")
         print(f"niri action focus-window --id {anchor_id}")
         return
+
+    if floating:
+        niri(["action", "move-window-to-tiling", "--id", str(win_id)])
 
     # 1) 先在屏/工作区层面靠近：跨屏先换屏（落在该屏的活动工作区），再换工作区
     if m.get("workspace_id") != a.get("workspace_id"):
@@ -202,7 +203,9 @@ def move(win_id, anchor_id, side, dry=False):
             niri(["action", "move-window-to-workspace", str(idx),
                   "--window-id", str(win_id), "--focus", "false"])
 
-    # 2) 聚焦目标窗口，把它所在的列推到锚点旁边
+    # 2) 聚焦目标窗口，把它所在的列推到锚点旁边。
+    #    判据是「与锚点相邻」（mc == ac±1），不是某个绝对列号：锚点本身会随着挪动换列，
+    #    目标是工作区最左/最右列时更没有对应的列号可用。
     niri(["action", "focus-window", "--id", str(win_id)])
     for _ in range(64):
         cur = windows()
@@ -211,13 +214,18 @@ def move(win_id, anchor_id, side, dry=False):
             core.note(f"move: no column for win={win_id} anchor={anchor_id}")
             break
         if mc == ac:
-            # 同一列：要拆列只能把它挪到列尾再 expel，那样要动的步数比收益多
+            # 同一列：拆列只能先挪到列尾再 expel，代价比收益大
             core.note(f"move: window {win_id} sits in the anchor's column, no-op")
             break
-        edge = ac + 1 if side == "right" else ac - 1
-        if mc == edge:
+        if mc == ac + 1 and side == "right":
             break
-        niri(["action", "move-column-left" if mc > edge else "move-column-right"])
+        if mc == ac - 1 and side == "left":
+            break
+        if side == "right":
+            step = "move-column-left" if mc > ac else "move-column-right"
+        else:
+            step = "move-column-right" if mc < ac else "move-column-left"
+        niri(["action", step])
 
     # 3) 焦点还回锚点
     niri(["action", "focus-window", "--id", str(anchor_id)])

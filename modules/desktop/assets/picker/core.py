@@ -31,10 +31,15 @@
 import importlib
 import json
 import os
+import time
 
 CACHE_DIR = os.path.join(
     os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "picker")
 SESSION_PATH = os.path.join(CACHE_DIR, "session.json")
+
+# 会话的有效期：面板被 Esc 关掉时没有回调，记录会留在盘上。没有这条 TTL，几分钟后
+# 手动开 /mr 回车会把「当时记下的 verb」当成本次意图（比如把窗口挪走）。
+SESSION_TTL = 180.0
 
 PROVIDER_NAMES = ["winmru", "herdr"]
 ADAPTER_NAMES = ["noctalia", "rofi"]
@@ -54,6 +59,7 @@ def adapter(name):
 
 def write_session(data):
     os.makedirs(CACHE_DIR, exist_ok=True)
+    data = dict(data, ts=time.time())
     with open(SESSION_PATH, "w") as f:
         json.dump(data, f, ensure_ascii=False)
 
@@ -64,7 +70,12 @@ def read_session():
             data = json.load(f)
     except (OSError, ValueError):
         return {}
-    return data if isinstance(data, dict) else {}
+    if not isinstance(data, dict):
+        return {}
+    ts = data.get("ts")
+    if not isinstance(ts, (int, float)) or time.time() - ts > SESSION_TTL:
+        return {}
+    return data
 
 
 def clear_session():
