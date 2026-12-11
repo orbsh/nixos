@@ -6,11 +6,11 @@
 }: let
   prebuilt = import ../../../libs/prebuilt.nix {inherit pkgs lib;};
 
-  version = "1.5.3";
+  version = "1.5.5";
 
   src = {
     url = "https://github.com/rustdesk/rustdesk/releases/download/${version}/rustdesk-${version}-x86_64.deb";
-    hash = "sha256-gQltL2X9QzUlQMNRvKFbsHEqKm+e+kyV6f/yXLl7O4E=";
+    hash = "sha256-NRrYThAELgYRcCh+9TMsn9jSyKQVlkQeof77xFL08m8=";
   };
 
   deps = with pkgs; [

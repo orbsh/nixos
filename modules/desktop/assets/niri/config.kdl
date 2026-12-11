@@ -107,21 +107,27 @@ hotkey-overlay {
 // 基础全局快捷键（Mod = Super，与 Hyprland 习惯对齐）
 // ---------------------------------------------------------------------------
 binds {
-    // 应用启动器：Noctalia 内置 launcher（IPC 开关）
-    Mod+Space  { spawn-sh "noctalia msg panel-toggle launcher"; }
-    // 窗口切换：/mr = MRU 列表（当前窗口排最后并标 *），回车 focus
-    Alt+grave  { spawn-sh "noctalia msg panel-open launcher /mr"; }
-    // herdr agent/workspace 切换：/h 直达，回车 focus
-    Alt+Space  { spawn-sh "noctalia msg panel-open launcher /h"; }
-    // 通知补点：跳到最近一条还没点过的通知（队列存在 ~/.cache/notify-jump/pending.db，
-    // 出栈式，可以一条一条往回点）
+    // Alt+Tab
+
+    // 通知补点：跳到最近一条还没点过的通知（队列存在 ~/.cache/notify-jump/pending.db，出栈式，可以一条一条往回点）
     Mod+Tab  { spawn-sh "python3 $HOME/.config/notify-jump/jump.py latest"; }
     // 清空所有悬着的通知：消息没有时限，不会被自动收走，攒够了手动清
     Mod+Shift+Tab  { spawn-sh "noctalia msg notification-clear-active"; }
+
+    // 窗口切换：/mr = MRU 列表（当前窗口排最后并标 *），回车 focus
+    Alt+grave  { spawn-sh "noctalia msg panel-open launcher /mr"; }
+
+    // mudra web 控制台
+    Mod+grave  { spawn "mudra" "ui"; }
+
+    // herdr agent/workspace 切换：/h 直达，回车 focus
+    Alt+Space  { spawn-sh "noctalia msg panel-open launcher /h"; }
+
+    // 应用启动器：Noctalia 内置 launcher（IPC 开关）
+    Mod+Space  { spawn-sh "noctalia msg panel-toggle launcher"; }
+
     // 通知面板：控制中心的 notifications 标签（历史列表）
     Mod+N  { spawn-sh "noctalia msg panel-open control-center notifications"; }
-    // mudra web 控制台（只显示 mudra page；替代原 cwdhist 直达）
-    Mod+Q  { spawn "mudra" "ui"; }
 
     // 帮助：显示重要快捷键列表
     Mod+Shift+Slash { show-hotkey-overlay; }
