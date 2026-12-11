@@ -73,11 +73,15 @@ enabled = [ "local/cwd" ]
 # （选目录 → 选打开方式：herdr / neovide / 文件管理器），dmenu 单动作做不到。
 # provider 声明在 assets/noctalia/plugins/local/cwd/plugin.toml，prefix = "q"。
 
-# herdr agent/workspace 切换（原 walker 的 menus:herdr；Alt+Space 直达 /h）
-# exec 拿到的 {selection} 是「标题<TAB>描述」原样行，脚本自己回查出 value 再跳转
+# 启动器条目全部由 picker 出（领域 provider + launcher 适配器，见 ~/.config/picker/）。
+# 这两段的权威来源是 `~/.config/picker/run config noctalia`，改这里时对一遍。
+# exec 拿到的 {selection} 是「标题<TAB>描述」原样行：窗口 id 与 herdr 的 value 由各自
+# 的 provider 从这行文本里还原（回传只有文本，这是 dmenu 的边界）。
+
+# herdr agent/workspace 切换（原 walker 的 menus:herdr；Mod+grave 直达 /h）
 [shell.launcher.dmenu.entry.herdr]
-command = "python3 ~/.config/noctalia/herdr.py list"
-exec    = "~/.config/noctalia/launcher-focus herdr '{selection}'"
+command = "~/.config/picker/run list herdr"
+exec    = "~/.config/picker/run act herdr '{selection}'"
 prefix  = "h"
 label   = "herdr"
 glyph   = "users"
@@ -85,9 +89,10 @@ global  = false
 
 # 窗口 MRU（niri 每个窗口自带 focus_timestamp，倒序即 Alt+Tab 顺序）。
 # 内置 /win 只按合成器上报顺序 + 模糊匹配，没有 MRU；这条补上。
+# Mod+Shift+Comma / Period 也走这条：打开时记下方向，选中后把窗口挪到当前窗口的左/右。
 [shell.launcher.dmenu.entry.winmru]
-command = "python3 ~/.config/noctalia/winmru.py list"
-exec    = "~/.config/noctalia/launcher-focus winmru '{selection}'"
+command = "~/.config/picker/run list winmru"
+exec    = "~/.config/picker/run act winmru '{selection}'"
 prefix  = "mr"
 label   = "windows-mru"
 glyph   = "app-window"

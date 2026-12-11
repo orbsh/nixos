@@ -102,32 +102,28 @@ in
       source = ../../assets/noctalia/cwdhist.py;
     };
 
-    # herdr provider 脚本（启动器 /h 前缀：agent/workspace 切换；原 walker menus:herdr）
-    xdg.configFile."noctalia/herdr.py" = {
-      source = ../../assets/noctalia/herdr.py;
+    # 启动器流程的统一包（picker）：领域 provider（lk_*.py）＋ launcher 适配器（ad_*.py）
+    # ＋ 驱动器 cli.py。换 launcher 只改 ad_*.py，provider 与 cli 不动；目录整体部署，
+    # 文件之间直接 import（Python 会把脚本目录放进 sys.path）。
+    xdg.configFile."picker" = {
+      source = ../../assets/picker;
+      recursive = true;
     };
 
-    # launcher exec 的包装。两件事必须在这里兜住：
-    #   1) exec 走 `/bin/sh -lc`，登录 shell 的 PATH 里没有 home-manager 的 profile
-    #      （$USER 在那种环境里可能是空的，路径变成 /etc/profiles/per-user//bin），
-    #      裸 `python3` 会静默失败 —— 所以解释器用构建期确定的绝对路径。
+    # picker 的统一入口（launcher 的 command 与 exec 都走它）。
+    # 必须在包装里兜住两件事：
+    #   1) launcher 的 command/exec 走 `/bin/sh -lc`，登录 shell 的 PATH 里没有
+    #      home-manager 的 profile（$USER 在那种环境里可能是空的，路径变成
+    #      /etc/profiles/per-user//bin），裸 `python3` 会静默失败 —— 解释器用构建期绝对路径；
     #   2) 脚本位置按 XDG_CONFIG_HOME 解析，不把 home 目录硬编码进包装。
-    xdg.configFile."noctalia/launcher-focus" = {
+    xdg.configFile."picker/run" = {
       executable = true;
       text = ''
         #!/bin/sh
-        # 用法：launcher-focus <herdr|winmru> <selection...>
-        cfg="''${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
-        helper=$1
-        shift
-        # 选中行一般是单引号包住的一整行；若引号没生效被拆成多个词，交给脚本自己拼回去
-        exec ${pkgs.python3}/bin/python3 "$cfg/$helper.py" focus "$@"
+        # 用法：run <providers|list|open|act|config> ...
+        cfg="''${XDG_CONFIG_HOME:-$HOME/.config}/picker"
+        exec ${pkgs.python3}/bin/python3 "$cfg/cli.py" "$@"
       '';
-    };
-
-    # 窗口 MRU provider 脚本（启动器 /mr 前缀：按 niri focus_timestamp 排窗口，原 walker menus:windowsmru）
-    xdg.configFile."noctalia/winmru.py" = {
-      source = ../../assets/noctalia/winmru.py;
     };
 
     # 本地 Luau 插件（/q 最近目录：目录 → 打开方式两级菜单）

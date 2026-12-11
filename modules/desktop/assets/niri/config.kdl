@@ -123,6 +123,12 @@ binds {
     // herdr agent/workspace 切换：/h 直达，回车 focus
     Alt+Space  { spawn-sh "noctalia msg panel-open launcher /h"; }
 
+    // 把窗口挪到当前窗口旁边：开 /mr，选中一个窗口，把它挪到「按快捷键那一刻的当前窗口」
+    // 的左边或右边（方向由打开时记下的 verb 决定，选中后回车执行）。
+    // Mod+< 与 Mod+> 在 us 布局上是 Shift+逗号/句号，所以按键名要带 Shift。
+    Mod+Shift+Comma  { spawn-sh "~/.config/picker/run open winmru move-left"; }
+    Mod+Shift+Period { spawn-sh "~/.config/picker/run open winmru move-right"; }
+
     // 应用启动器：Noctalia 内置 launcher（IPC 开关）
     Mod+Space  { spawn-sh "noctalia msg panel-toggle launcher"; }
 
