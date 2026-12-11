@@ -55,6 +55,14 @@ window-rule {
     default-window-height { fixed 920; }
 }
 
+// mudra 的页面窗口（chromium --app，app-id 形如 chrome-example.com__-Default）：
+// 别的应用里点开一个链接时，新窗口必须出现在列表里但不抢焦点——焦点留给读者刚才在看的东西。
+// 控制台自己的窗口（也是 --app）由 mudra 显式聚焦，所以这条规则不碍事。
+window-rule {
+    match app-id=r#"^chrome-"#
+    open-focused false
+}
+
 // 常用大窗口应用：打开即全宽
 window-rule {
     match app-id="vivaldi-stable"

@@ -143,7 +143,9 @@ in
 
   # 环境变量（仅桌面：BROWSER 指向 GUI 浏览器）
   # EDITOR / VISUAL / PAGER 已移至 system/units/home-base.nix（全环境通用）
+  # xdg-open 的 $BROWSER 分支直接执行 `$BROWSER <url>`，不看 mimeapps：指向 mudra 才能
+  # 让「别的应用里点链接」落进 mudra（列表里出现一行、窗口后台打开），而不是另开一个 Vivaldi。
   home.sessionVariables = {
-    BROWSER     = "vivaldi";
+    BROWSER     = "mudra";
   };
 }
