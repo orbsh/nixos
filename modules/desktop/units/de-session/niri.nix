@@ -65,7 +65,8 @@ in
   desktop.sessions.niri.predicate = "${pkgs.procps}/bin/pgrep -x niri";
 
   # niri 读取 ~/.config/niri/config.kdl（NixOS 层 programs.niri 只负责安装+注册会话，不管理配置）
-  home-manager.users.${user} = {
+  # 写成函数是为了拿到 Home Manager 的 lib（`lib.hm.dag` 只在 HM 侧存在）。
+  home-manager.users.${user} = { lib, ... }: {
     home.packages = [ pkgs.noctalia pkgs.swayidle pkgs.hyprpicker pkgs.xwayland-satellite measure ];
 
     xdg.configFile."niri/config.kdl" = {
@@ -166,5 +167,16 @@ in
         RestartSec = "3s";
       };
     };
+
+    # Noctalia 5.7.0 的 config-reload 会丢掉 dmenu entry 的「行表」：启动器里条目照常
+    # 列出（command 是好的），但回车不派发 exec（picker 连 act 都收不到，日志空白），
+    # 只有重启进程才恢复。switch 换掉 ~/.config/noctalia/config.toml 的符号链接正好
+    # 会触发它的文件监视，于是每次 switch 都静默埋一次雷。这里在文件落盘后按需重启。
+    home.activation.noctaliaRestartAfterSwitch =
+      lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        if ${pkgs.systemd}/bin/systemctl --user is-active --quiet noctalia.service; then
+          ${pkgs.systemd}/bin/systemctl --user restart noctalia.service || true
+        fi
+      '';
   };
 }
