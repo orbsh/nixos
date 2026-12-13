@@ -75,14 +75,17 @@ in {
         home.packages = [mudra mudrad];
 
         # 把 mudra 注册成 URL handler：其它应用 / xdg-open 里的 http(s) 链接交给
-        # `mudra open %u`，落进守护进程记的"当前 ctx"。不进启动器（NoDisplay）——
-        # 它不是应用，是一个动词。默认指向与否在 desktop/units/home-xdg.nix 里定。
+        # `mudra open --background %u` —— 链接作为关闭态的一行收进列表，标题和图片在
+        # 后台由无头浏览器取，不弹窗口。这是"别的应用里点了个链接"应有的形状：读者手上
+        # 的活不该被一个窗盖住。要真的读它，从列表里点开。
+        # 不进启动器（NoDisplay）——它不是应用，是一个动词。默认指向与否在
+        # desktop/units/home-xdg.nix 里定。
         xdg.dataFile."applications/mudra-url.desktop".text = ''
           [Desktop Entry]
           Type=Application
           Name=mudra
-          Comment=open a url as a --app page in mudra
-          Exec=${mudra}/bin/mudra open %u
+          Comment=collect a url into the list as a closed page (no window)
+          Exec=${mudra}/bin/mudra open --background %u
           MimeType=x-scheme-handler/http;x-scheme-handler/https;
           NoDisplay=true
           Terminal=false

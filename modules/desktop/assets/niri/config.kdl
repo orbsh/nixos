@@ -71,6 +71,14 @@ window-rule {
     open-maximized true
 }
 
+// gloss 浮动便签（Mod+Q）：开窗即浮动，免得先按列铺开再跳成小窗。
+// 尺寸/位置不在这里定 —— 由 gloss 自己按 ~/.config/gloss/config.kdl 摆（含上次位置），
+// 所以改 app-id 要同步改那边的 config.kdl。
+window-rule {
+    match app-id="gloss"
+    open-floating true
+}
+
 // ---------------------------------------------------------------------------
 // 最近窗口切换（Alt-Tab，niri 内置单行）
 // ---------------------------------------------------------------------------
@@ -119,6 +127,13 @@ binds {
 
     // mudra web 控制台
     Mod+grave  { spawn "mudra" "ui"; }
+
+    // 浮动便签（gloss）：剪贴板最近一条进小窗改，退出写回。窗口几何/数据来源见
+    // ~/.config/gloss/config.kdl；再按一次把已开着的那个拉到眼前。
+    // 移动/缩放只有 niri 的 Mod+拖动 —— niri 没有「只在某个窗口生效」的按键条件，
+    // 把 Mod+hjkl 绑给浮动窗口会抢掉平铺导航，所以不绑。
+    // 注：niri 默认把 Mod+Q 给 close-window，这里占用了；关窗仍可用 Mod+Ctrl+C。
+    Mod+Q { spawn "gloss"; }
 
     // herdr agent/workspace 切换：/h 直达，回车 focus
     Alt+Space  { spawn-sh "noctalia msg panel-open launcher /h"; }

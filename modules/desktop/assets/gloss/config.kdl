@@ -1,0 +1,32 @@
+// gloss —— 浮动便签窗口：把剪贴板最近一条放进可拖动的小窗里改，退出写回。
+// 装到 ~/.config/gloss/config.kdl（本仓管理：改这里再 switch）。
+
+// 窗口身份。三处必须一致：本文件、assets/niri/config.kdl 里 app-id 相同的
+// window-rule、terminal 的 --class。终端置空（编辑器自己开窗，如 neovide）时
+// 只用于内部记账。
+app-id "gloss"
+
+// 编辑器命令；buffer 文件路径追加在最后。
+editor "nvim"
+
+// TUI 编辑器的宿主终端前缀，{app-id} 会被替换成上面的值；置 "" = 编辑器自己开窗。
+terminal "alacritty --class={app-id} -e"
+
+// 初始内容：命令的 stdout。默认剪贴板最近一条（文本）。
+source "wl-paste --no-newline"
+
+// 保存去处："clipboard" 写回剪贴板；否则当路径处理——
+// 目录则写入 gloss-<时间戳>.txt，其余情况当文件路径。
+target "clipboard"
+
+// 浮动窗口初始尺寸（逻辑像素，与 niri 同一坐标）。
+size {
+    width 780
+    height 520
+}
+
+// 初始位置（逻辑像素）。整块省略 = 沿用上次关闭时的位置。
+// position {
+//     x 90
+//     y 70
+// }

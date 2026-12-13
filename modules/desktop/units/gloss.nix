@@ -1,0 +1,42 @@
+# gloss —— 浮动便签窗口（把剪贴板最近一条放进可拖动的小窗改，退出写回）
+#
+# 归属：niri 级桌面工具，作为 Home Manager 单元引入（core.nix 的 HM imports）。
+# 窗口几何由脚本自己摆（place：置浮动 + 尺寸 + 位置），niri 侧只需要一条「开窗即浮动」
+# 的窗口规则和一把启动键，都在 assets/niri/config.kdl。
+# 配置/运行态：~/.config/gloss/config.kdl（本仓）、$XDG_STATE_HOME/gloss/（自动生成）。
+{ pkgs, ... }:
+let
+  # KDL 是配置格式，解析交给 kdl-py；系统 python 里那份不受我们控制，单独封一个。
+  python = pkgs.python3.withPackages (ps: [ ps.kdl-py ]);
+
+  # 整目录一个 derivation（目录源与同目录下的单文件条目会打架，同 picker）。
+  # 入口必须兜住两件事：
+  #   1) 快捷键经 niri 的 spawn/spawn-sh 拉起，PATH 未必含 python 依赖 —— 解释器用构建期绝对路径；
+  #   2) 脚本内部要调 niri / wl-copy / notify-send，把它们前置进 PATH，不靠调用方环境。
+  gloss = pkgs.runCommand "gloss" { } ''
+    mkdir -p $out
+    cp ${../assets/gloss}/cli.py ${../assets/gloss}/config.py ${../assets/gloss}/niri.py $out/
+    cp ${../assets/gloss}/config.kdl $out/config.kdl
+    cat > $out/run <<'RUN'
+    #!/bin/sh
+    PATH=${pkgs.niri}/bin:${pkgs.wl-clipboard}/bin:${pkgs.libnotify}/bin:$PATH
+    export PATH
+    exec ${python}/bin/python3 "$(dirname "$0")/cli.py" "$@"
+    RUN
+    chmod +x $out/run
+  '';
+in
+{
+  # 整个目录是符号链接（跟着本仓走）：改配置改这里再 switch。
+  xdg.configFile."gloss" = {
+    recursive = true;
+    source = gloss;
+  };
+
+  # 也给终端一个 `gloss` 入口：调试/自己另绑快捷键都用得上。
+  home.packages = [
+    (pkgs.writeShellScriptBin "gloss" ''
+      exec ${gloss}/run "$@"
+    '')
+  ];
+}

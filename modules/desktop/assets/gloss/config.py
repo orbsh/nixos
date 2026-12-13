@@ -1,0 +1,159 @@
+"""gloss 的配置与运行态。
+
+配置：~/.config/gloss/config.kdl（本仓生成，硬件无关的那部分只有用户自己会改）
+运行态：$XDG_STATE_HOME/gloss/state.kdl（上次窗口位置 + 当前窗口 id，自动生成）
+
+配置写错要立刻炸：一个被静默忽略的键，等于用户以为自己改了行为而其实没有。
+"""
+
+import os
+import shlex
+from dataclasses import dataclass
+from pathlib import Path
+
+import kdl
+
+KNOWN_KEYS = "app-id editor terminal source target size position"
+
+DEFAULTS = {
+    "app-id": "gloss",
+    "editor": "nvim",
+    "terminal": "alacritty --class={app-id} -e",
+    "source": "wl-paste --no-newline",
+    "target": "clipboard",
+    "size": (780, 520),
+    "position": None,
+}
+
+
+class ConfigError(Exception):
+    """配置有问题，消息直接给人看。"""
+
+
+@dataclass(frozen=True)
+class Config:
+    app_id: str
+    editor: list
+    terminal: list
+    source: str
+    target: str
+    width: int
+    height: int
+    position: tuple | None
+
+
+def _string(node, path):
+    if len(node.args) != 1 or not isinstance(node.args[0], str):
+        raise ConfigError(f"{path}: 「{node.name}」需要一个字符串参数")
+    return node.args[0]
+
+
+def _number(node, path):
+    if len(node.args) != 1 or isinstance(node.args[0], bool) or not isinstance(node.args[0], (int, float)):
+        raise ConfigError(f"{path}: 「{node.name}」需要一个数字")
+    return int(round(node.args[0]))
+
+
+def _fields(node, keys, path):
+    """把子块读成 {键: 数字}，多写少写都算错。"""
+    if node.args:
+        raise ConfigError(f"{path}: 「{node.name}」不该带参数，只放子项")
+    read = {}
+    for child in node.nodes:
+        if child.name not in keys:
+            raise ConfigError(f"{path}: 「{node.name}」里没有「{child.name}」（可用：{' '.join(keys)}）")
+        read[child.name] = _number(child, path)
+    missing = [k for k in keys if k not in read]
+    if missing:
+        raise ConfigError(f"{path}: 「{node.name}」缺 {', '.join(missing)}")
+    return read
+
+
+def _read(values, doc, path):
+    for node in doc.nodes:
+        if node.name in ("app-id", "editor", "terminal", "source", "target"):
+            values[node.name] = _string(node, path)
+        elif node.name == "size":
+            size = _fields(node, ("width", "height"), path)
+            values["size"] = (size["width"], size["height"])
+        elif node.name == "position":
+            pos = _fields(node, ("x", "y"), path)
+            values["position"] = (pos["x"], pos["y"])
+        else:
+            raise ConfigError(f"{path}: 未知配置项「{node.name}」（可用：{KNOWN_KEYS}）")
+
+
+def default_config_path():
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "gloss" / "config.kdl"
+
+
+def load(path=None):
+    config_path = Path(path or os.environ.get("GLOSS_CONFIG") or default_config_path())
+    values: dict = dict(DEFAULTS)
+    if config_path.exists():
+        try:
+            doc = kdl.parse(config_path.read_text())
+        except kdl.errors.ParseError as exc:
+            raise ConfigError(f"{config_path}: KDL 解析失败：{exc}") from exc
+        _read(values, doc, config_path)
+
+    app_id = values["app-id"]
+    if not app_id:
+        raise ConfigError(f"{config_path}: app-id 不能为空")
+    width, height = values["size"]
+    if width <= 0 or height <= 0:
+        raise ConfigError(f"{config_path}: size 必须是正数")
+    return Config(
+        app_id=app_id,
+        editor=shlex.split(values["editor"]),
+        terminal=[part.replace("{app-id}", app_id) for part in shlex.split(values["terminal"])],
+        source=values["source"],
+        target=values["target"],
+        width=width,
+        height=height,
+        position=values["position"],
+    )
+
+
+def state_dir():
+    base = (
+        os.environ.get("GLOSS_STATE_HOME")
+        or os.environ.get("XDG_STATE_HOME")
+        or str(Path.home() / ".local" / "state")
+    )
+    path = Path(base) / "gloss"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def read_state():
+    """上次关闭时的位置；文件缺失/损坏一律当没有。"""
+    path = state_dir() / "state.kdl"
+    if not path.exists():
+        return None
+    try:
+        doc = kdl.parse(path.read_text())
+    except (kdl.errors.ParseError, OSError):
+        return None
+    for node in doc.nodes:
+        if node.name == "position":
+            found = {c.name: c.args[0] for c in node.nodes if c.args}
+            if "x" in found and "y" in found:
+                return (int(round(found["x"])), int(round(found["y"])))
+    return None
+
+
+def write_state(position):
+    """整份重写：运行态只有位置这一件事要记。"""
+    lines = [
+        "// gloss 运行态（自动生成，勿手改）",
+        "position {",
+        f"    x {int(position[0])}",
+        f"    y {int(position[1])}",
+        "}",
+    ]
+    target = state_dir() / "state.kdl"
+    scratch = target.with_name("state.kdl.tmp")
+    scratch.write_text("\n".join(lines) + "\n")
+    scratch.replace(target)
