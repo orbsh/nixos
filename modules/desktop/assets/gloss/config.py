@@ -7,6 +7,7 @@
 """
 
 import os
+import re
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,7 +15,8 @@ from pathlib import Path
 import kdl
 
 KNOWN_KEYS = ("app-id editor terminal source source-files source-types source-type "
-              "image-types image-editor image-format image-resize shell target size position")
+              "image-types image-editor image-format image-resize shell shell-variable "
+              "target size position")
 
 DEFAULTS = {
     "app-id": "gloss",
@@ -37,6 +39,8 @@ DEFAULTS = {
     # 存盘后按这个规格重采样（ImageMagick 语法：50% / 1600x900）。留空 = 不动。
     "image-resize": "",
     "shell": "nu",
+    # 交给 shell 的那个变量名（$clip）。
+    "shell-variable": "clip",
     "target": "clipboard",
     # (columns, max-lines)：宽度由列数决定（像素随字体），高度按内容行数向上取整。
     "size": (92, 12, 40),
@@ -62,6 +66,7 @@ class Config:
     image_format: str
     image_resize: str
     shell: list
+    shell_variable: str
     target: str
     columns: int
     min_lines: int
@@ -100,7 +105,8 @@ def _read(values, doc, path):
     for node in doc.nodes:
         if node.name in ("app-id", "editor", "terminal", "source", "source-files",
                          "source-types", "source-type", "image-types", "image-editor",
-                         "image-format", "image-resize", "shell", "target"):
+                         "image-format", "image-resize", "shell", "shell-variable",
+                         "target"):
             values[node.name] = _string(node, path)
         elif node.name == "size":
             size = _fields(node, ("columns", "min-lines", "max-lines"), path)
@@ -138,6 +144,11 @@ def load(path=None):
         raise ConfigError(f"{config_path}: image-format 要写扩展名（png / jpg / webp …）")
     if not values["image-editor"].strip():
         raise ConfigError(f"{config_path}: image-editor 不能为空")
+    shell_variable = values["shell-variable"].strip()
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", shell_variable):
+        raise ConfigError(
+            f"{config_path}: shell-variable 要是个合法变量名（字母/数字/下划线，不能带 `-`）"
+        )
     return Config(
         app_id=app_id,
         editor=shlex.split(values["editor"]),
@@ -151,6 +162,7 @@ def load(path=None):
         image_format=image_format,
         image_resize=values["image-resize"].strip(),
         shell=shlex.split(values["shell"]),
+        shell_variable=shell_variable,
         target=values["target"],
         columns=columns,
         min_lines=min_lines,

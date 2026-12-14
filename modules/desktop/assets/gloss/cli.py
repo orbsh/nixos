@@ -3,10 +3,10 @@
 
 来源分两层：
   · 剪贴板里是「文件」（text/uri-list，文件管理器复制出来的就是这个）→ 开 shell
-    （默认 nu），路径直接装进 $file / $files；
+    （默认 nu），路径装进 $clip（列表，单个也是 ["…"]）；
   · 直接复制的内容 → 看头部字节：图片进图片编辑器（默认 satty：框选/箭头/文字/模糊/
-    裁剪，Ctrl+C 回剪贴板），文本进文本编辑器（默认 nvim），认不出来的内容装进
-    $content 交给 shell。
+    裁剪，Ctrl+C 回剪贴板），文本进文本编辑器（默认 nvim），认不出来的内容本身也装进
+    $clip 交给 shell。
 
 命令行给路径（`gloss 路径…`）走「文件」那条：交给 shell，不在编辑器里开。
 
@@ -142,7 +142,7 @@ def clipboard_content(cfg, state_dir):
     """剪贴板里「直接复制的内容」（不是文件路径）：读一份，按头部判类型。
 
     图片 → ("image", 落盘的路径)；文本 → ("text", 文本)；其余 → ("other", 落盘的原始
-    内容路径)，内容由 shell 分支装进 $content。空剪贴板 → (None, "")。
+    内容路径)，内容由 shell 分支装进 $clip。空剪贴板 → (None, "")。
     """
     types = clipboard_types(cfg)
 
@@ -169,7 +169,7 @@ def clipboard_content(cfg, state_dir):
 
 
 def judge(state_dir, data):
-    """按头部字节定类：图片 / 文本 / 其余（其余落盘，内容交给 $content）。"""
+    """按头部字节定类：图片 / 文本 / 其余（其余落盘，内容进 $clip）。"""
     kind = image_kind(data[:SNIFF_BYTES])
     if kind is not None:
         return "image", stash(state_dir, kind[1], data)
@@ -185,23 +185,21 @@ def stash(state_dir, extension, data):
     return target
 
 
-def shell_init(paths, content=None):
-    """给交互 shell 的第一个表达式：路径装进 file/files，认不出来的内容装进 content。
+def shell_init(cfg, paths, content=None):
+    """给交互 shell 的第一个表达式：要交出去的东西都装进一个变量（默认 clip）。
 
-    两者都是「先摆好再交给你」，省得在 shell 里再 paste 一遍。content 是 open 的结果：
-    二进制就是 binary，文本就是 string。
+    文件是路径列表——单个也包成 ["…"]，取值时不用分情况；认不出来的内容是内容本身
+    （open 的结果：二进制就是 binary，文本就是 string）。什么都没交就返回空串。
     """
     def quote(path):
         return '"' + path.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
-    lines = []
-    if len(paths) == 1:
-        lines.append(f"let file = {quote(paths[0])}")
-    elif paths:
-        lines.append("let files = [" + " ".join(quote(p) for p in paths) + "]")
+    name = cfg.shell_variable
     if content is not None:
-        lines.append(f"let content = (open {quote(str(content))})")
-    return "\n".join(lines)
+        return f"let {name} = (open {quote(str(content))})"
+    if paths:
+        return f"let {name} = [" + " ".join(quote(p) for p in paths) + "]"
+    return ""
 
 
 # ── 排版 ────────────────────────────────────────────────────────────────────
@@ -232,10 +230,9 @@ def fit_lines(cfg, rows):
 
 # ── 三个分支 ────────────────────────────────────────────────────────────────
 
-def spawn(argv, cwd, env=None):
+def spawn(argv, cwd):
     try:
-        return subprocess.Popen(argv, cwd=str(cwd), env=dict(env or os.environ),
-                                start_new_session=True)
+        return subprocess.Popen(argv, cwd=str(cwd), start_new_session=True)
     except OSError as exc:
         notify(f"起不来（{' '.join(argv)}）：{exc}")
         return None
@@ -329,11 +326,12 @@ def edit_text(cfg, state_dir, text, wanted):
 
 
 def open_shell(cfg, state_dir, paths, wanted, content=None):
-    """路径进 file/files，认不出来的内容进 content；都不给就是一把空会话。"""
-    argv = terminal_argv(cfg, fit_lines(cfg, 12)) + cfg.shell + ["-e", shell_init(paths, content)]
-    env = dict(os.environ, GLOSS_FILES="\n".join(paths),
-               GLOSS_FILE=paths[0] if len(paths) == 1 else "")
-    proc = spawn(argv, state_dir, env)
+    """文件路径（或认不出来的内容）装进 $clip；都没给就是一把空会话。"""
+    init = shell_init(cfg, paths, content)
+    argv = terminal_argv(cfg, fit_lines(cfg, 12)) + cfg.shell
+    if init:
+        argv += ["-e", init]
+    proc = spawn(argv, state_dir)
     if proc is None or watch(cfg, argv, proc, wanted) is None:
         return 1
     return 0
@@ -356,7 +354,7 @@ def write_back(target, buffer_path):
 
 def run(cfg, state_dir, paths, wanted):
     """分派：文件（命令行路径，或剪贴板里的 text/uri-list）→ shell；直接复制的内容
-    按头部判——图片 → 批注，文本 → 编辑器，认不出来的 → shell 的 $content。"""
+    按头部判——图片 → 批注，文本 → 编辑器，认不出来的 → shell 的 $clip。"""
     if not paths:
         paths = file_paths(cfg.source_files)
     if paths:

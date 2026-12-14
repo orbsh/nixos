@@ -3,9 +3,9 @@
 //
 // 两层分派：
 //   · 剪贴板里是「文件」（text/uri-list，文件管理器复制出来的就是这个）→ shell，
-//     路径装进变量，不在编辑器里开；
+//     路径进 $clip（列表），不在编辑器里开；
 //   · 直接复制的内容 → 看头部字节：图片进图片编辑器，文本进文本编辑器，
-//     认不出来的内容装进 $content 交给 shell。
+//     认不出来的内容本身也装进 $clip 交给 shell。
 
 // 窗口身份。三处必须一致：本文件、assets/niri/config.kdl 里 app-id 相同的
 // window-rule、terminal 的 --class。终端置空（编辑器自己开窗，如 neovide）时
@@ -50,13 +50,15 @@ image-format "png"
 // 只管存盘的那一份：只按 Ctrl+C 回剪贴板、没落盘的，没有东西可缩。
 image-resize ""
 
-// shell（默认 nu）：两件事都收。
-//   剪贴板里是文件 → 路径进 file / files（单文件一个变量，多文件一个列表）；
-//   内容是认不出来的东西 → 内容本身进 content（就是 open 的结果：二进制是 binary，
+// shell（默认 nu）：要交出去的东西一律进一个变量，名字由 shell-variable 定。
+//   剪贴板里是文件 → 变量是路径列表（单个也包成 ["…"]，取值时不用分情况）；
+//   内容是认不出来的东西 → 变量是内容本身（就是 open 的结果：二进制是 binary，
 //   文本是 string）。
-// 同时导出 $env.GLOSS_FILES / $env.GLOSS_FILE 兜底。nu 的变量名不允许带 `-`，
-// 所以是 $file / $content，写不出 $file-path 那种名字。
+// 没东西可交就直接开一把空会话。
 shell "nu"
+
+// 上面那个变量叫什么（$clip）。只接受字母/数字/下划线——nushell 的变量名不允许带 `-`。
+shell-variable "clip"
 
 // 保存去处（只对文本分支有意义）："clipboard" 写回剪贴板；否则当路径处理——
 // 目录则写入 gloss-<时间戳>.txt，其余情况当文件路径。

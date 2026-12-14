@@ -146,9 +146,9 @@ binds {
     // mudra web 控制台
     Mod+grave  { spawn "mudra" "ui"; }
 
-    // 浮动便签（gloss）：剪贴板里是「文件」（文件管理器复制）就开 nu，路径进 $file/$files；
+    // 浮动便签（gloss）：剪贴板里是「文件」（文件管理器复制）就开 nu，路径进 $clip；
     // 是「直接复制的内容」则按头部判——文本进 nvim 小窗（退出写回剪贴板），图片（也就是
-    // 刚截的那张）进 satty 批注，认不出来的进 nu 的 $content。
+    // 刚截的那张）进 satty 批注，认不出来的内容本身也进 $clip。
     // 窗口几何/数据来源见 ~/.config/gloss/config.kdl；再按一次把已开着的那个拉到眼前。
     // 移动/缩放只有 niri 的 Mod+拖动 —— niri 没有「只在某个窗口生效」的按键条件，
     // 把 Mod+hjkl 绑给浮动窗口会抢掉平铺导航，所以不绑。

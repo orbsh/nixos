@@ -1,7 +1,7 @@
 # gloss —— 浮动小窗（把剪贴板里的东西交给按内容选中的工具）
 #
-# 剪贴板里是「文件」（text/uri-list）→ nu，路径进 $file/$files；是「直接复制的内容」→
-# 看头部字节：图片 → satty 批注，文本 → nvim，认不出来的 → nu 的 $content。
+# 剪贴板里是「文件」（text/uri-list）→ nu，路径进 $clip（列表）；是「直接复制的内容」→
+# 看头部字节：图片 → satty 批注，文本 → nvim，认不出来的内容本身也进 $clip。
 #
 # 归属：niri 级桌面工具，作为 Home Manager 单元引入（core.nix 的 HM imports）。
 # 窗口几何由脚本自己摆（place：置浮动 + 尺寸 + 位置），niri 侧只需要「开窗即浮动」
