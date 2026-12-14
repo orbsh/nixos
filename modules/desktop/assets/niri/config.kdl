@@ -143,8 +143,9 @@ binds {
     // 不再走 launcher 的 /mr —— 那条通道只回传显示文本、还要经过 shell。
     Alt+grave  { spawn-sh "~/.config/picker/run open winmru focus"; }
 
-    // mudra web 控制台
-    Mod+grave  { spawn "mudra" "ui"; }
+    // 浏览器：skiff 是主入口（Mod+grave），mudra 作为过渡期备胎（Mod+Shift+grave）。
+    Mod+grave       { spawn "skiff"; }
+    Mod+Shift+grave { spawn "mudra" "ui"; }
 
     // 浮动便签（gloss）：剪贴板里是「文件」（文件管理器复制）就开 nu，路径进 $clip；
     // 是「直接复制的内容」则按头部判——文本进 nvim 小窗（退出写回剪贴板），图片（也就是
@@ -152,7 +153,7 @@ binds {
     // 窗口几何/数据来源见 ~/.config/gloss/config.kdl；再按一次把已开着的那个拉到眼前。
     // 移动/缩放只有 niri 的 Mod+拖动 —— niri 没有「只在某个窗口生效」的按键条件，
     // 把 Mod+hjkl 绑给浮动窗口会抢掉平铺导航，所以不绑。
-    // 注：niri 默认把 Mod+Q 给 close-window，这里占用了；关窗仍可用 Mod+Ctrl+C。
+    // 注：niri 默认把 n 给 close-window，这里占用了；关窗仍可用 Mod+Ctrl+C。
     Mod+Q { spawn "gloss"; }
 
     // herdr agent/workspace 切换：选中即 focus
@@ -211,8 +212,8 @@ binds {
     Mod+Ctrl+Home { move-column-to-first; }
     Mod+Ctrl+End  { move-column-to-last; }
 
-    // 工作区循环（Mod+Shift+Tab 让给「清空通知」）
-    Mod+Shift+grave  { focus-workspace-previous; }
+    // 工作区循环（Mod+Shift+Tab 让给「清空通知」，Mod+Shift+grave 让给 mudra）
+    Mod+Alt+grave  { focus-workspace-previous; }
 
     // 布局
     Mod+O      { toggle-overview; }
