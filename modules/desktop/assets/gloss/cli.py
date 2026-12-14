@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""gloss —— 浮动小窗：把「一份东西」丢进按内容类型选中的工具里改。
+"""gloss —— 浮动小窗：把「剪贴板里的东西」丢进按内容选中的工具里改。
 
-来源：命令行给的路径（`gloss a.png b.txt`）优先；没给就看剪贴板——先试
-text/uri-list（文件管理器复制出来的是这个），再试 image/*（niri 内置截图给的是一张
-image/png），都没有才当文本。
+来源分两层：
+  · 剪贴板里是「文件」（text/uri-list，文件管理器复制出来的就是这个）→ 开 shell
+    （默认 nu），路径直接装进 $file / $files；
+  · 直接复制的内容 → 看头部字节：图片进图片编辑器（默认 satty：框选/箭头/文字/模糊/
+    裁剪，Ctrl+C 回剪贴板），文本进文本编辑器（默认 nvim），认不出来的内容装进
+    $content 交给 shell。
 
-类型只看头部字节，不看扩展名：
-  图片   → image-editor（默认 satty：框选/箭头/文字/模糊/裁剪，Ctrl+C 回剪贴板）
-  文本   → editor（默认 nvim）；来源是文件就改文件本身
-  其余   → shell（默认 nu），内容预先装进 $file_content
+命令行给路径（`gloss 路径…`）走「文件」那条：交给 shell，不在编辑器里开。
 
 窗口几何由本脚本摆：niri 只在开窗时把它置为浮动，尺寸/位置从配置来，位置默认沿用
 上次关闭时的位置。再按一次快捷键时，已经开着的那个窗口直接聚焦，不会叠出第二个。
@@ -29,7 +29,6 @@ import niri
 APPEAR_TIMEOUT = 15.0  # 等窗口出现的天花板（秒）
 TRACK_INTERVAL = 0.5   # 记位置的轮询间隔：拖动后关窗，最后位置要能记下来
 SNIFF_BYTES = 65536    # 判类型只看这么多
-MEASURE_BYTES = 262144 # 算窗口高度只读这么多：几万行的大文件不必整个吞进内存
 
 
 def notify(message):
@@ -89,46 +88,22 @@ def looks_like_text(sample):
     return True
 
 
-def classify(path):
-    """("image/*", 扩展名) / ("text", None) / ("other", None)。
-
-    读不了（不存在、没权限）按文本处理：nvim 打开一个不存在的路径正是「新建」。
-    """
-    try:
-        with open(path, "rb") as handle:
-            head = handle.read(SNIFF_BYTES)
-    except OSError:
-        return ("text", None)
-    if not head:
-        return ("text", None)
-    kind = image_kind(head)
-    if kind is not None:
-        return kind
-    return ("text", None) if looks_like_text(head) else ("other", None)
-
-
 # ── 数据来源 ────────────────────────────────────────────────────────────────
 
-def read_source(command):
-    """跑数据来源命令。取不到就当空文本——空便签本身也是合法用法。"""
+def read_bytes_command(command):
+    """跑数据来源命令，拿原始字节（取不到就是空）。"""
     if not command.strip():
-        return ""
+        return b""
     try:
-        done = subprocess.run(["sh", "-c", command], capture_output=True, timeout=10)
+        done = subprocess.run(["sh", "-c", command], capture_output=True, timeout=15)
     except (OSError, subprocess.TimeoutExpired):
-        return ""
-    if done.returncode != 0:
-        return ""
-    return done.stdout.decode("utf-8", "replace")
+        return b""
+    return done.stdout if done.returncode == 0 else b""
 
 
-def read_prefix(path, limit=MEASURE_BYTES):
-    """算窗口高度用的前缀；读不了就当空。"""
-    try:
-        with open(path, "rb") as handle:
-            return handle.read(limit).decode("utf-8", "replace")
-    except OSError:
-        return ""
+def read_source(command):
+    """同上的文本版。取不到就当空文本——空便签本身也是合法用法。"""
+    return read_bytes_command(command).decode("utf-8", "replace")
 
 
 def file_paths(command):
@@ -148,41 +123,85 @@ def file_paths(command):
     return paths
 
 
-def clipboard_image(cfg, state_dir):
-    """剪贴板里的图片落成临时文件，返回路径；没有图片返回 None。
+def clipboard_types(cfg):
+    """剪贴板里现在有哪些 MIME（空 = 没东西可取）。"""
+    return [line.strip() for line in read_source(cfg.source_types).splitlines() if line.strip()]
 
-    niri 内置截图把结果同时放进剪贴板和 screenshot-path，所以「截图后按 Mod+Q」
-    拿到的就是这张图。按 image-types 顺序逐个试——wl-paste 对没有的类型直接失败。
+
+def read_bytes(cfg, mime):
+    """按 MIME 取剪贴板原始字节；取不到（没这个类型）返回空。"""
+    argv = [part.replace("{type}", mime) for part in cfg.source_type]
+    try:
+        done = subprocess.run(argv, capture_output=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        return b""
+    return done.stdout if done.returncode == 0 else b""
+
+
+def clipboard_content(cfg, state_dir):
+    """剪贴板里「直接复制的内容」（不是文件路径）：读一份，按头部判类型。
+
+    图片 → ("image", 落盘的路径)；文本 → ("text", 文本)；其余 → ("other", 落盘的原始
+    内容路径)，内容由 shell 分支装进 $content。空剪贴板 → (None, "")。
     """
+    types = clipboard_types(cfg)
+
+    # 1) 图片按 MIME 挑：截图给的就是 image/png。图片优先于文本——浏览器里复制图片时
+    #    同一个剪贴板往往还带一份 text/html。
     for mime in cfg.image_types:
-        argv = [part.replace("{type}", mime) for part in cfg.source_image]
-        try:
-            done = subprocess.run(argv, capture_output=True, timeout=15)
-        except (OSError, subprocess.TimeoutExpired):
-            return None
-        if done.returncode != 0 or not done.stdout:
-            continue
-        kind = image_kind(done.stdout[:SNIFF_BYTES])
-        if kind is None:            # 声称是图片、内容却不是：当没有
-            continue
-        target = state_dir / f"clipboard.{kind[1]}"
-        target.write_bytes(done.stdout)
-        return target
-    return None
+        if mime in types:
+            data = read_bytes(cfg, mime)
+            kind = image_kind(data[:SNIFF_BYTES]) if data else None
+            if kind is not None:
+                return "image", stash(state_dir, kind[1], data)
+
+    # 2) 其余读一份默认内容（wl-paste 自己挑 text/*，连 charset 变体一起兜），按头部判。
+    data = read_bytes_command(cfg.source)
+    if data:
+        return judge(state_dir, data)
+
+    # 3) 文本都取不出来：把剪贴板给的类型原样读一份（可能是不在 image-types 里的图）。
+    for mime in types:
+        data = read_bytes(cfg, mime)
+        if data:
+            return judge(state_dir, data)
+    return None, ""
 
 
-def shell_init(paths):
-    """给交互 shell 的第一个表达式：路径与内容都先装好。
+def judge(state_dir, data):
+    """按头部字节定类：图片 / 文本 / 其余（其余落盘，内容交给 $content）。"""
+    kind = image_kind(data[:SNIFF_BYTES])
+    if kind is not None:
+        return "image", stash(state_dir, kind[1], data)
+    if looks_like_text(data):
+        return "text", data.decode("utf-8", "replace")
+    return "other", stash(state_dir, "bin", data)
 
-    nushell 的变量名不允许带 `-`，所以口头说的 $file-content 落地成 $file_content。
+
+def stash(state_dir, extension, data):
+    """剪贴板内容落成运行态目录里的文件；图片分支拿它当输入。"""
+    target = state_dir / f"clipboard.{extension}"
+    target.write_bytes(data)
+    return target
+
+
+def shell_init(paths, content=None):
+    """给交互 shell 的第一个表达式：路径装进 file/files，认不出来的内容装进 content。
+
+    两者都是「先摆好再交给你」，省得在 shell 里再 paste 一遍。content 是 open 的结果：
+    二进制就是 binary，文本就是 string。
     """
     def quote(path):
         return '"' + path.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
+    lines = []
     if len(paths) == 1:
-        return f"let file = {quote(paths[0])}\nlet file_content = (open $file)"
-    return ("let files = [" + " ".join(quote(p) for p in paths) + "]\n"
-            "let file_content = ($files | each {|p| open $p })")
+        lines.append(f"let file = {quote(paths[0])}")
+    elif paths:
+        lines.append("let files = [" + " ".join(quote(p) for p in paths) + "]")
+    if content is not None:
+        lines.append(f"let content = (open {quote(str(content))})")
+    return "\n".join(lines)
 
 
 # ── 排版 ────────────────────────────────────────────────────────────────────
@@ -297,30 +316,21 @@ def edit_image(cfg, state_dir, image_path, wanted):
     return 0
 
 
-def edit_text(cfg, state_dir, paths, wanted):
-    """文本：来源是文件就改文件本身（编辑器自己落盘），否则改 buffer 再写回。"""
-    if paths:
-        targets = [str(p) for p in paths]
-        text = read_prefix(targets[0])
-        buffer_path = None
-    else:
-        text = read_source(cfg.source)
-        buffer_path = state_dir / "buffer.md"      # .md：nvim 按 markdown 打开
-        buffer_path.write_text(text)
-        targets = [str(buffer_path)]
-
-    argv = terminal_argv(cfg, fit_lines(cfg, display_rows(text, cfg.columns))) + cfg.editor + targets
+def edit_text(cfg, state_dir, text, wanted):
+    """直接复制来的文本：写进 buffer，退出时按 target 写回。"""
+    buffer_path = state_dir / "buffer.md"          # .md：nvim 按 markdown 打开
+    buffer_path.write_text(text)
+    argv = terminal_argv(cfg, fit_lines(cfg, display_rows(text, cfg.columns))) + cfg.editor + [str(buffer_path)]
     proc = spawn(argv, state_dir)
     if proc is None or watch(cfg, argv, proc, wanted) is None:
         return 1
-    if buffer_path is not None:
-        write_back(cfg.target, buffer_path)
+    write_back(cfg.target, buffer_path)
     return 0
 
 
-def open_shell(cfg, state_dir, paths, wanted):
-    """其余二进制：开会话把路径和内容交出去（内容在 $file、$file_content 里）。"""
-    argv = terminal_argv(cfg, fit_lines(cfg, 12)) + cfg.shell + ["-e", shell_init(paths)]
+def open_shell(cfg, state_dir, paths, wanted, content=None):
+    """路径进 file/files，认不出来的内容进 content；都不给就是一把空会话。"""
+    argv = terminal_argv(cfg, fit_lines(cfg, 12)) + cfg.shell + ["-e", shell_init(paths, content)]
     env = dict(os.environ, GLOSS_FILES="\n".join(paths),
                GLOSS_FILE=paths[0] if len(paths) == 1 else "")
     proc = spawn(argv, state_dir, env)
@@ -345,21 +355,21 @@ def write_back(target, buffer_path):
 
 
 def run(cfg, state_dir, paths, wanted):
-    """按类型分派：图片 → 批注，文本 → 编辑器，其余 → shell。"""
+    """分派：文件（命令行路径，或剪贴板里的 text/uri-list）→ shell；直接复制的内容
+    按头部判——图片 → 批注，文本 → 编辑器，认不出来的 → shell 的 $content。"""
+    if not paths:
+        paths = file_paths(cfg.source_files)
     if paths:
-        mime, _ = classify(paths[0])
-        if mime.startswith("image/"):
-            if len(paths) > 1:
-                notify(f"只打开第一张：{paths[0]}")
-            return edit_image(cfg, state_dir, Path(paths[0]), wanted)
-        if mime == "text":
-            return edit_text(cfg, state_dir, [Path(p) for p in paths], wanted)
         return open_shell(cfg, state_dir, paths, wanted)
 
-    image = clipboard_image(cfg, state_dir)
-    if image is not None:
-        return edit_image(cfg, state_dir, image, wanted)
-    return edit_text(cfg, state_dir, [], wanted)
+    kind, payload = clipboard_content(cfg, state_dir)
+    if kind == "image":
+        return edit_image(cfg, state_dir, Path(payload), wanted)
+    if kind == "text":
+        return edit_text(cfg, state_dir, payload, wanted)
+    if kind == "other":
+        return open_shell(cfg, state_dir, [], wanted, content=payload)
+    return edit_text(cfg, state_dir, "", wanted)      # 空剪贴板：给张空便签
 
 
 def main():

@@ -13,8 +13,8 @@ from pathlib import Path
 
 import kdl
 
-KNOWN_KEYS = ("app-id editor terminal source source-files source-image image-types "
-              "image-editor image-format image-resize shell target size position")
+KNOWN_KEYS = ("app-id editor terminal source source-files source-types source-type "
+              "image-types image-editor image-format image-resize shell target size position")
 
 DEFAULTS = {
     "app-id": "gloss",
@@ -25,9 +25,10 @@ DEFAULTS = {
     "source": "wl-paste --no-newline",
     # 剪贴板里是「文件」时 wl-paste 只给 text/uri-list，两者要分开取。
     "source-files": "wl-paste --no-newline --type text/uri-list",
-    # 剪贴板里是「图片」时（niri 内置截图给的是 image/png）：{type} 换成 image-types
-    # 里逐个试的 MIME，取到第一个真有内容的。
-    "source-image": "wl-paste --type {type}",
+    # 剪贴板里有哪些 MIME（一行一个）。下面一条按 MIME 取内容时，先在它里面挑。
+    "source-types": "wl-paste --list-types",
+    # 按 MIME 取剪贴板内容：{type} 换成 MIME。图片与「认不出来的内容」都走它。
+    "source-type": "wl-paste --type {type}",
     "image-types": "image/png image/jpeg image/webp image/gif",
     # 图片编辑器。{file} 是输入，{output} 是批注结果的默认落点；没写 {file} 时路径追加在末尾。
     "image-editor": "satty --copy-command wl-copy --filename {file} --output-filename {output}",
@@ -54,7 +55,8 @@ class Config:
     terminal: list          # {app-id} 已替换；{columns}/{lines} 留给 cli 按内容填
     source: str
     source_files: str
-    source_image: list      # {type} 还留着，由 cli 按 image_types 逐个填
+    source_types: str
+    source_type: list       # {type} 还留着，由 cli 按 MIME 逐个填
     image_types: list
     image_editor: list
     image_format: str
@@ -97,8 +99,8 @@ def _fields(node, keys, path):
 def _read(values, doc, path):
     for node in doc.nodes:
         if node.name in ("app-id", "editor", "terminal", "source", "source-files",
-                         "source-image", "image-types", "image-editor", "image-format",
-                         "image-resize", "shell", "target"):
+                         "source-types", "source-type", "image-types", "image-editor",
+                         "image-format", "image-resize", "shell", "target"):
             values[node.name] = _string(node, path)
         elif node.name == "size":
             size = _fields(node, ("columns", "min-lines", "max-lines"), path)
@@ -142,7 +144,8 @@ def load(path=None):
         terminal=[part.replace("{app-id}", app_id) for part in shlex.split(values["terminal"])],
         source=values["source"],
         source_files=values["source-files"],
-        source_image=shlex.split(values["source-image"]),
+        source_types=values["source-types"],
+        source_type=shlex.split(values["source-type"]),
         image_types=values["image-types"].split(),
         image_editor=shlex.split(values["image-editor"]),
         image_format=image_format,

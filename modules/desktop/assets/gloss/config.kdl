@@ -1,31 +1,39 @@
-// gloss —— 浮动小窗：把一份东西丢进按内容类型选中的工具里改。
+// gloss —— 浮动小窗：把剪贴板里的东西交给按内容选中的工具。
 // 装到 ~/.config/gloss/config.kdl（本仓管理：改这里再 switch）。
 //
-// 类型只看文件头部，不看扩展名：图片 → 图片编辑器，文本 → 文本编辑器，
-// 其余二进制 → shell（内容已装进 $file_content）。
+// 两层分派：
+//   · 剪贴板里是「文件」（text/uri-list，文件管理器复制出来的就是这个）→ shell，
+//     路径装进变量，不在编辑器里开；
+//   · 直接复制的内容 → 看头部字节：图片进图片编辑器，文本进文本编辑器，
+//     认不出来的内容装进 $content 交给 shell。
 
 // 窗口身份。三处必须一致：本文件、assets/niri/config.kdl 里 app-id 相同的
 // window-rule、terminal 的 --class。终端置空（编辑器自己开窗，如 neovide）时
 // 只用于内部记账。
 app-id "gloss"
 
-// 文本编辑器命令；文件路径追加在最后。来源是文件就改文件本身，来源是剪贴板就
-// 改 buffer，退出时按 target 写回。
+// 文本编辑器命令；buffer 路径追加在最后。只有「直接复制的文本」会进来，退出时按
+// target 写回。
 editor "nvim"
 
 // TUI 编辑器的宿主终端前缀。{app-id} 替换成上面的值；{columns}/{lines} 由内容算出来
 // （宽度=列数、高度=折行后的行数），所以窗口正好装下内容，不留黑边。置 "" = 编辑器自己开窗。
 terminal "alacritty --class={app-id} -o window.dimensions.columns={columns} -o window.dimensions.lines={lines} -e"
 
-// 初始内容：命令的 stdout。默认剪贴板最近一条（文本）。
+// 默认读一份剪贴板内容（文本）。wl-paste 自己挑 text/*，连 charset 变体一起兜。
 source "wl-paste --no-newline"
 
-// 剪贴板里是「文件」时（文件管理器复制给的是 text/uri-list）：先按这些路径判类型。
+// 剪贴板里是「文件」时（文件管理器复制给的是 text/uri-list）：取出路径交给 shell。
 source-files "wl-paste --no-newline --type text/uri-list"
 
-// 剪贴板里是「图片」时（niri 内置截图把结果同时放进剪贴板和磁盘）：
-// {type} 依次换成 image-types 里的 MIME，取到第一个真有内容的就是它。
-source-image "wl-paste --type {type}"
+// 剪贴板里现在有哪些 MIME（一行一个）；下面一条按 MIME 取内容时，先在它里面挑。
+source-types "wl-paste --list-types"
+
+// 按 MIME 取剪贴板内容：{type} 换成 MIME。图片与「认不出来的内容」都走它。
+source-type "wl-paste --type {type}"
+
+// 依次尝试的图片 MIME。图片排在文本前面——浏览器里复制图片时，同一个剪贴板往往
+// 还带一份 text/html。
 image-types "image/png image/jpeg image/webp image/gif"
 
 // 图片编辑器（同样摆成浮动窗口）。{file} 是输入，{output} 是批注结果的默认落点：
@@ -42,10 +50,12 @@ image-format "png"
 // 只管存盘的那一份：只按 Ctrl+C 回剪贴板、没落盘的，没有东西可缩。
 image-resize ""
 
-// 其它二进制（认不出来的文件）走会话：把路径设成变量交给你继续操作——单文件
-// let file = "…"，多文件 let files = ["…" "…"]；内容另存进 file_content
-// （单文件是一份内容，多文件是逐份的列表）。nu 的变量名不允许带 `-`，所以是
-// $file_content 而不是 $file-content。同时导出 $env.GLOSS_FILES / $env.GLOSS_FILE 兜底。
+// shell（默认 nu）：两件事都收。
+//   剪贴板里是文件 → 路径进 file / files（单文件一个变量，多文件一个列表）；
+//   内容是认不出来的东西 → 内容本身进 content（就是 open 的结果：二进制是 binary，
+//   文本是 string）。
+// 同时导出 $env.GLOSS_FILES / $env.GLOSS_FILE 兜底。nu 的变量名不允许带 `-`，
+// 所以是 $file / $content，写不出 $file-path 那种名字。
 shell "nu"
 
 // 保存去处（只对文本分支有意义）："clipboard" 写回剪贴板；否则当路径处理——
