@@ -9,20 +9,29 @@ app-id "gloss"
 // 编辑器命令；buffer 文件路径追加在最后。
 editor "nvim"
 
-// TUI 编辑器的宿主终端前缀，{app-id} 会被替换成上面的值；置 "" = 编辑器自己开窗。
-terminal "alacritty --class={app-id} -e"
+// TUI 编辑器的宿主终端前缀。{app-id} 替换成上面的值；{columns}/{lines} 由内容算出来
+// （宽度=列数、高度=折行后的行数），所以窗口正好装下内容，不留黑边。置 "" = 编辑器自己开窗。
+terminal "alacritty --class={app-id} -o window.dimensions.columns={columns} -o window.dimensions.lines={lines} -e"
 
 // 初始内容：命令的 stdout。默认剪贴板最近一条（文本）。
 source "wl-paste --no-newline"
+
+// 剪贴板里是「文件」时（文件管理器复制给的是 text/uri-list）：不走编辑器，直接开
+// shell，把路径设成变量交给你继续操作（单文件 let file = "…"，多文件
+// let files = ["…" "…"]）；同时导出 $env.GLOSS_FILES / $env.GLOSS_FILE 兜底。
+// shell 置 "" = 不值这份勤，退回编辑器分支。
+source-files "wl-paste --no-newline --type text/uri-list"
+shell "nu"
 
 // 保存去处："clipboard" 写回剪贴板；否则当路径处理——
 // 目录则写入 gloss-<时间戳>.txt，其余情况当文件路径。
 target "clipboard"
 
-// 浮动窗口初始尺寸（逻辑像素，与 niri 同一坐标）。
+// 窗口尺寸：columns = 宽度（格），max-lines = 高度上限（行）。
+// 实际高度按内容折行后的行数算，所以短内容就是小窗。
 size {
-    width 780
-    height 520
+    columns 92
+    max-lines 40
 }
 
 // 初始位置（逻辑像素）。整块省略 = 沿用上次关闭时的位置。

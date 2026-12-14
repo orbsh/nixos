@@ -13,7 +13,9 @@ import os
 import subprocess
 import sys
 import time
+import unicodedata
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 import config
 import niri
@@ -46,6 +48,53 @@ def read_source(command):
     return done.stdout.decode("utf-8", "replace")
 
 
+def cells(text):
+    """显示宽度：CJK 全角按两格算，和终端的排版一致。"""
+    return sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in text)
+
+
+def display_rows(text, columns):
+    """按列宽算折行后的行数——窗口高度就取这个，别留黑边。"""
+    rows = 0
+    for line in (text or "").split("\n"):
+        rows += max(1, -(-cells(line) // columns))
+    return max(1, rows)
+
+
+def terminal_argv(cfg, lines):
+    """把 {columns}/{lines} 填成实际格数；窗口尺寸因此由内容决定，不是固定像素。"""
+    fill = {"columns": str(cfg.columns), "lines": str(lines)}
+    return [part.replace("{columns}", fill["columns"]).replace("{lines}", fill["lines"])
+            for part in cfg.terminal]
+
+
+def file_paths(command):
+    """剪贴板里是文件时，wl-paste 给的是 text/uri-list：一行一个 file:// URI。
+
+    这不是文本内容——所以走 shell 分支而不是编辑器分支。
+    """
+    paths = []
+    for raw in read_source(command).splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("file://"):
+            paths.append(unquote(urlparse(line).path))
+        elif line.startswith("/"):
+            paths.append(line)
+    return paths
+
+
+def shell_init(paths):
+    """给交互 shell 的第一个表达式：直接定义变量；定义不了的那一侧由环境变量兜底。"""
+    def quote(path):
+        return '"' + path.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+    if len(paths) == 1:
+        return f"let file = {quote(paths[0])}"
+    return "let files = [" + " ".join(quote(p) for p in paths) + "]"
+
+
 def write_back(target, buffer_path):
     text = buffer_path.read_text()
     if target == "clipboard":
@@ -75,14 +124,26 @@ def track(window_id, fallback):
 
 
 def run(cfg, state_dir):
-    buffer_path = state_dir / "buffer.txt"
-    buffer_path.write_text(read_source(cfg.source))
+    """两条分支：剪贴板是「文本」→ 编辑器；是「文件」→ 直接开会话把路径交出去。"""
+    paths = file_paths(cfg.source_files)
+    buffer_path = state_dir / "buffer.md"      # .md：nvim 按 markdown 打开
+    if paths:
+        lines = min(cfg.max_lines, 10)
+        argv = terminal_argv(cfg, lines) + cfg.shell + ["-e", shell_init(paths)]
+        env = dict(os.environ, GLOSS_FILES="\n".join(paths),
+                   GLOSS_FILE=paths[0] if len(paths) == 1 else "")
+    else:
+        text = read_source(cfg.source)
+        buffer_path.write_text(text)
+        lines = min(cfg.max_lines, display_rows(text, cfg.columns))
+        argv = terminal_argv(cfg, lines) + cfg.editor + [str(buffer_path)]
+        env = dict(os.environ)
 
-    argv = cfg.terminal + cfg.editor + [str(buffer_path)]
     try:
-        editor = subprocess.Popen(argv, cwd=str(state_dir), start_new_session=True)
+        # 尺寸交给终端的 {columns}/{lines}：niri 只负责置浮动与摆位置，别用像素盖掉。
+        editor = subprocess.Popen(argv, cwd=str(state_dir), env=env, start_new_session=True)
     except OSError as exc:
-        notify(f"起不来编辑器（{' '.join(argv)}）：{exc}")
+        notify(f"起不来（{' '.join(argv)}）：{exc}")
         return 1
 
     window = niri.wait_window(cfg.app_id, editor.pid, APPEAR_TIMEOUT)
@@ -92,10 +153,11 @@ def run(cfg, state_dir):
 
     window_id = window["id"]
     wanted = cfg.position or config.read_state()
-    position = niri.place(window_id, cfg.width, cfg.height, wanted) or wanted
+    position = niri.place(window_id, None, None, wanted) or wanted
 
     final = track(window_id, position)
-    write_back(cfg.target, buffer_path)
+    if not paths:                              # 文件分支不改剪贴板：只是借它传路径
+        write_back(cfg.target, buffer_path)
     if final is not None:
         config.write_state(final)
     return 0

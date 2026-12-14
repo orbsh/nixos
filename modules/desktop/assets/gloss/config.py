@@ -13,15 +13,21 @@ from pathlib import Path
 
 import kdl
 
-KNOWN_KEYS = "app-id editor terminal source target size position"
+KNOWN_KEYS = "app-id editor terminal source source-files shell target size position"
 
 DEFAULTS = {
     "app-id": "gloss",
     "editor": "nvim",
-    "terminal": "alacritty --class={app-id} -e",
+    # {columns} / {lines} 按内容算出来再替换：窗口正好是这些格，不留黑边。
+    "terminal": "alacritty --class={app-id} -o window.dimensions.columns={columns} "
+                "-o window.dimensions.lines={lines} -e",
     "source": "wl-paste --no-newline",
+    # 剪贴板里是「文件」时 wl-paste 只给 text/uri-list，两者要分开取。
+    "source-files": "wl-paste --no-newline --type text/uri-list",
+    "shell": "nu",
     "target": "clipboard",
-    "size": (780, 520),
+    # (columns, max-lines)：宽度由列数决定（像素随字体），高度按内容行数向上取整。
+    "size": (92, 40),
     "position": None,
 }
 
@@ -34,11 +40,13 @@ class ConfigError(Exception):
 class Config:
     app_id: str
     editor: list
-    terminal: list
+    terminal: list          # {app-id} 已替换；{columns}/{lines} 留给 cli 按内容填
     source: str
+    source_files: str
+    shell: list
     target: str
-    width: int
-    height: int
+    columns: int
+    max_lines: int
     position: tuple | None
 
 
@@ -71,11 +79,12 @@ def _fields(node, keys, path):
 
 def _read(values, doc, path):
     for node in doc.nodes:
-        if node.name in ("app-id", "editor", "terminal", "source", "target"):
+        if node.name in ("app-id", "editor", "terminal", "source", "source-files",
+                         "shell", "target"):
             values[node.name] = _string(node, path)
         elif node.name == "size":
-            size = _fields(node, ("width", "height"), path)
-            values["size"] = (size["width"], size["height"])
+            size = _fields(node, ("columns", "max-lines"), path)
+            values["size"] = (size["columns"], size["max-lines"])
         elif node.name == "position":
             pos = _fields(node, ("x", "y"), path)
             values["position"] = (pos["x"], pos["y"])
@@ -101,17 +110,19 @@ def load(path=None):
     app_id = values["app-id"]
     if not app_id:
         raise ConfigError(f"{config_path}: app-id 不能为空")
-    width, height = values["size"]
-    if width <= 0 or height <= 0:
+    columns, max_lines = values["size"]
+    if columns <= 0 or max_lines <= 0:
         raise ConfigError(f"{config_path}: size 必须是正数")
     return Config(
         app_id=app_id,
         editor=shlex.split(values["editor"]),
         terminal=[part.replace("{app-id}", app_id) for part in shlex.split(values["terminal"])],
         source=values["source"],
+        source_files=values["source-files"],
+        shell=shlex.split(values["shell"]),
         target=values["target"],
-        width=width,
-        height=height,
+        columns=columns,
+        max_lines=max_lines,
         position=values["position"],
     )
 

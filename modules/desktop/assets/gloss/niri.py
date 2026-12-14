@@ -142,13 +142,16 @@ def place(window_id, width, height, position, timeout=4.0):
     action("move-window-to-floating", "--id", wid)
     _converge(window_id, lambda w, s: bool(w.get("is_floating")), timeout)
 
-    action("set-window-width", "--id", wid, str(int(width)))
-    action("set-window-height", "--id", wid, str(int(height)))
-    _converge(
-        window_id,
-        lambda w, s: [int(round(v)) for v in w["layout"]["tile_size"]] == [int(width), int(height)],
-        timeout,
-    )
+    # width/height 为 None = 用客户端自己定的尺寸（gloss 让终端按内容算格数，
+    # 这里再用像素盖一遍就是那个"下面一大片黑边"的来源）。
+    if width is not None and height is not None:
+        action("set-window-width", "--id", wid, str(int(width)))
+        action("set-window-height", "--id", wid, str(int(height)))
+        _converge(
+            window_id,
+            lambda w, s: [int(round(v)) for v in w["layout"]["tile_size"]] == [int(width), int(height)],
+            timeout,
+        )
 
     if not position:
         return _observe(window_id)[1]
