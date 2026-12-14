@@ -153,6 +153,12 @@ in
         ExecStart = noctaliaStartup;
         Restart = "on-failure";
         RestartSec = "3s";
+        # 启动器拉起的东西继承 shell 的 cgroup（`systemctl --user status noctalia.service`
+        # 里能看到 ghostty、vivaldi 的 renderer 等，几十个进程），而默认 KillMode=control-group
+        # 会在每次 restart 时对整个 cgroup 发 SIGTERM —— 也就是一次 switch 关掉所有窗口。
+        # 只杀主进程：重启 shell 不该带走它启动的应用；真正退出会话时 niri 一走，
+        # Wayland 客户端本来就会全部断开。
+        KillMode = "process";
       };
       # 不设 WantedBy=graphical-session.target —— 仅由 de-session 的 desktop-niri.target 随 niri 会话拉起
     };
@@ -175,8 +181,12 @@ in
     # 列出（command 是好的），但回车不派发 exec（picker 连 act 都收不到，日志空白），
     # 只有重启进程才恢复。switch 换掉 ~/.config/noctalia/config.toml 的符号链接正好
     # 会触发它的文件监视，于是每次 switch 都静默埋一次雷。这里在文件落盘后按需重启。
+    #
+    # 挂在 reloadSystemd 之后：单元定义要先被 systemd 读到，上面那条 KillMode=process 才
+    # 在这次 switch 里生效。写在 writeBoundary 时，systemd 手里还是旧定义（control-group），
+    # 这一次 restart 照样把 cgroup 端掉。
     home.activation.noctaliaRestartAfterSwitch =
-      lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      lib.hm.dag.entryAfter [ "reloadSystemd" ] ''
         if ${pkgs.systemd}/bin/systemctl --user is-active --quiet noctalia.service; then
           ${pkgs.systemd}/bin/systemctl --user restart noctalia.service || true
         fi
