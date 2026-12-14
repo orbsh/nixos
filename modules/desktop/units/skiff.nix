@@ -35,33 +35,87 @@
     [ -n "$BIN" ] || { echo "skiffd: no binary — ${buildHint}" >&2; exit 1; }
   '';
 
+  # 运行环境只算一次，落成 ~/.cache/skiff/env，启动器 source 它。
+  #
+  # 为什么不是每次 `nix develop`：那是每次启动一次 flake 求值 + 一次源码拷贝，两个 nix 进程
+  # 同时要 path: 输入时会排队（实测：窗口里跑着 devshell 时，后台保存会一直等锁），而 URL
+  # 处理器每次点链接都要一条。环境定义仍然只有一处——skiff 仓自己的 devShell——这里是把它的
+  # 结果抄进缓存文件，不是在模块里另抄一份库清单。缓存缺失/过期就当场重算一次。
+  envTick = pkgs.writeShellScript "skiff-env-tick" ''
+    out="''${XDG_CACHE_HOME:-$HOME/.cache}/skiff/env"
+    mkdir -p "$(dirname "$out")"
+    tmp="$out.new"
+    # devShell 的 shellHook 会往 stdout 打一行横幅，所以只留 export 行——缓存文件是要 source 的。
+    # git+file 而不是 path：path 会把整个目录（含 target/，几 GB）拷进 store，实测首次 316s。
+    # git+file 只取被跟踪的文件。
+    if ${pkgs.nix}/bin/nix develop "git+file://${localPath}" --command bash -c \
+        'printf "export CEF_PATH=%q\\nexport LD_LIBRARY_PATH=%q\\n" "$CEF_PATH" "$LD_LIBRARY_PATH"' 2>/dev/null \
+        | ${pkgs.gnugrep}/bin/grep -E '^export ' >"$tmp"; then
+      mv "$tmp" "$out"
+    else
+      rm -f "$tmp"
+      echo "skiff: could not compute the CEF runtime environment (is ${localPath} built?)" >&2
+      exit 1
+    fi
+  '';
+
   # 启动器：一个窗口（默认 about:blank）。参数原样透传给 skiffd，所以
   # `skiff <url>` 直接开那一页，`skiff save <url>` 也能用（save 不初始化 CEF，
   # 它只是同一支二进制里的另一个子命令）。
   skiff = pkgs.writeShellScriptBin "skiff" ''
     ${resolveBin}
+    env="''${XDG_CACHE_HOME:-$HOME/.cache}/skiff/env"
+    [ -r "$env" ] || ${envTick}
+    . "$env"
     # 直连 TLS 在本机被重置，chromium 不读 http_proxy：代理只能这样给。
     export SKIFF_PROXY="''${SKIFF_PROXY:-http://127.0.0.1:7890}"
     # CEF 的窗口句柄是 X11 Window（niri 的 xwayland-satellite 在 :0）。
     export DISPLAY="''${DISPLAY:-:0}"
     export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
     if [ "$#" -eq 0 ]; then
-      exec ${pkgs.nix}/bin/nix develop "path:${localPath}" --command "$BIN" window
+      exec "$BIN" window
     fi
     case "$1" in
-      window|collect|md|save|check|run|cef)
-        exec ${pkgs.nix}/bin/nix develop "path:${localPath}" --command "$BIN" "$@"
-        ;;
-      *)
-        exec ${pkgs.nix}/bin/nix develop "path:${localPath}" --command "$BIN" window "$@"
-        ;;
+      window|collect|md|save|check|run|cef) exec "$BIN" "$@" ;;
+      *) exec "$BIN" window "$@" ;;
     esac
+  '';
+  # URL handler：别的应用里点了个链接，就把它**收进列表**，不弹窗。
+  # 与 mudra 的 `open --background` 同一个形状（一行 closed page + 后台取标题图片），差别是
+  # 这里没有常驻守护进程，所以保存动作 detach 到后台立即返回——点链接的应用不该等一次
+  # nix develop 求值 + 一次离屏渲染。落盘走 skiffd save（ADR-0010）。
+  skiffUrl = pkgs.writeShellScriptBin "skiff-url" ''
+    [ "$#" -ge 1 ] || exit 2
+    log="''${XDG_STATE_HOME:-$HOME/.local/state}/skiff/url.log"
+    mkdir -p "$(dirname "$log")"
+    # setsid：脱离调用者的会话，父进程（文件管理器/邮件客户端）退出也不会收走这次保存。
+    setsid ${skiff}/bin/skiff save "$1" >>"$log" 2>&1 &
+    exit 0
   '';
 in {
   config.home-manager.users.${user} = {
     imports = [
       ({config, lib, ...}: {
-        home.packages = [skiff];
+        home.packages = [skiff skiffUrl];
+
+        # 每次 switch 重算一次运行环境：仓里的 devShell 变了，缓存跟着变，不用手动清。
+        home.activation.skiff-env = lib.hm.dag.entryAfter ["writeBoundary"] ''
+          run ${envTick} || true
+        '';
+
+        # 不叫 skiff.desktop 而叫 skiff-url.desktop：它不是应用，是一个动词（同 mudra 的约定）。
+        # NoDisplay：启动器里不出现，只做 http(s) 的协议处理器。
+        xdg.dataFile."applications/skiff-url.desktop".text = ''
+          [Desktop Entry]
+          Type=Application
+          Name=skiff
+          Comment=save a url into the list as a closed page (no window)
+          Exec=${skiffUrl}/bin/skiff-url %u
+          MimeType=x-scheme-handler/http;x-scheme-handler/https;
+          NoDisplay=true
+          Terminal=false
+          StartupNotify=false
+        '';
         # ~/.config/skiff 不动：里面是用户自己的 config.kdl / local.kdl，
         # 仓库只提供二进制（${localPath}/target），配置归配置文件。
       })

@@ -17,9 +17,10 @@ let
   # 浏览器
   browser = "vivaldi-stable.desktop";
 
-  # 网址协议交给 mudra（每页一个 --app 窗口，落进它记的"当前 ctx"）。desktop 项
-  # 由 desktop/units/mudra.nix 装；本地 .html 与 mailto 仍归 browser。
-  urlHandler = "mudra-url.desktop";
+  # 网址协议交给 skiff（收进列表，不弹窗），desktop 项由 desktop/units/skiff.nix 装；
+  # mudra 的处理器仍装着、只是不再是默认（过渡期按名字可以叫回来）。
+  # 本地 .html 与 mailto 仍归 browser。
+  urlHandler = "skiff-url.desktop";
 
   # 电子书阅读器
   ebookReader = "com.github.johnfactotum.Foliate.desktop";
@@ -143,9 +144,9 @@ in
 
   # 环境变量（仅桌面：BROWSER 指向 GUI 浏览器）
   # EDITOR / VISUAL / PAGER 已移至 system/units/home-base.nix（全环境通用）
-  # xdg-open 的 $BROWSER 分支直接执行 `$BROWSER <url>`，不看 mimeapps：指向 mudra 才能
-  # 让「别的应用里点链接」落进 mudra（列表里出现一行、窗口后台打开），而不是另开一个 Vivaldi。
+  # xdg-open 的 $BROWSER 分支直接执行 `$BROWSER <url>`，不看 mimeapps：指向 skiff-url 才能
+  # 让「别的应用里点链接」收进 skiff 的列表，而不是另开一个 Vivaldi。
   home.sessionVariables = {
-    BROWSER     = "mudra";
+    BROWSER     = "skiff-url";
   };
 }
