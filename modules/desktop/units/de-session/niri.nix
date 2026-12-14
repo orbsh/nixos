@@ -67,9 +67,10 @@ in
   # niri 读取 ~/.config/niri/config.kdl（NixOS 层 programs.niri 只负责安装+注册会话，不管理配置）
   # 写成函数是为了拿到 Home Manager 的 lib（`lib.hm.dag` 只在 HM 侧存在）。
   home-manager.users.${user} = { lib, ... }: {
-    # grim/slurp/satty：区域截图 + 批注（niri 实现了 wlr-screencopy，grim 可用）
+    # slurp：屏幕两点测距；satty：gloss 的图片批注编辑器（gloss 的入口自己也带一份）。
+    # 截图本身走 niri 内置（screenshot / screenshot-screen / screenshot-window），不再需要 grim。
     home.packages = [ pkgs.noctalia pkgs.swayidle pkgs.hyprpicker pkgs.xwayland-satellite
-                      measure pkgs.grim pkgs.slurp pkgs.satty ];
+                      measure pkgs.slurp pkgs.satty ];
 
     xdg.configFile."niri/config.kdl" = {
       source = ../../assets/niri/config.kdl;

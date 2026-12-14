@@ -79,6 +79,13 @@ window-rule {
     open-floating true
 }
 
+// gloss 的图片分支（默认编辑器 satty）：同样开窗即浮动。这扇窗的 app-id 是 satty
+// 自己的，gloss 按进程归属认领它，摆位置的路数与终端分支一样。
+window-rule {
+    match app-id="com.gabm.satty"
+    open-floating true
+}
+
 // ---------------------------------------------------------------------------
 // 最近窗口切换（Alt-Tab，niri 内置单行）
 // ---------------------------------------------------------------------------
@@ -112,6 +119,15 @@ hotkey-overlay {
 }
 
 // ---------------------------------------------------------------------------
+// 截图：一律用 niri 内置（交互 UI 选区域/窗口/屏幕，结果同时进剪贴板与磁盘）。
+// 要批注再按 Mod+Q —— gloss 发现剪贴板里是图片就交给 satty（箭头/框/文字/马赛克/
+// 裁剪，Ctrl+C 把结果送回剪贴板）。所以这里不再有 grim/slurp 的截图绑定：
+// 少一个「截图工具」分叉，也就没有两套截图行为要对齐。
+// 路径按 strftime(3) 展开；niri 会建目录。
+// ---------------------------------------------------------------------------
+screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+
+// ---------------------------------------------------------------------------
 // 基础全局快捷键（Mod = Super，与 Hyprland 习惯对齐）
 // ---------------------------------------------------------------------------
 binds {
@@ -130,8 +146,9 @@ binds {
     // mudra web 控制台
     Mod+grave  { spawn "mudra" "ui"; }
 
-    // 浮动便签（gloss）：剪贴板最近一条进小窗改，退出写回。窗口几何/数据来源见
-    // ~/.config/gloss/config.kdl；再按一次把已开着的那个拉到眼前。
+    // 浮动便签（gloss）：按内容判类型——文本进 nvim 小窗（退出写回剪贴板），
+    // 图片（也就是刚截的那张）进 satty 批注，其它二进制进 nu 且内容已在 $file_content。
+    // 窗口几何/数据来源见 ~/.config/gloss/config.kdl；再按一次把已开着的那个拉到眼前。
     // 移动/缩放只有 niri 的 Mod+拖动 —— niri 没有「只在某个窗口生效」的按键条件，
     // 把 Mod+hjkl 绑给浮动窗口会抢掉平铺导航，所以不绑。
     // 注：niri 默认把 Mod+Q 给 close-window，这里占用了；关窗仍可用 Mod+Ctrl+C。
@@ -160,11 +177,9 @@ binds {
     // 手动锁屏（Noctalia 锁屏 UI）
     Mod+Shift+Z { spawn-sh "noctalia msg session lock"; }
 
-    // 截图（区域，同 Print）
-    // 区域截图 → satty 里批注（箭头/文字/马赛克），Ctrl+S 存盘、Ctrl+C 进剪贴板。
-    // niri 内置的 screenshot 没有编辑，所以区域这条换成 grim+slurp+satty；
-    // 整屏与单窗口仍用内置（单窗口要合成器给几何，grim 拿不到）。
-    Mod+S      { spawn-sh "grim -g \"$(slurp)\" - | satty --filename - --copy-command wl-copy"; }
+    // 截图：niri 内置交互 UI（选区域/窗口/屏幕），同时进剪贴板与 screenshot-path。
+    // 批注不在这一步做：截完按 Mod+Q，gloss 从剪贴板拿到那张图再开 satty。
+    Mod+S      { screenshot; }
     // 取色：hyprpicker 点屏幕，自动复制 hex 到剪贴板（挪开 Mod+Shift+S，让给截图家族）
     Mod+Shift+C { spawn "hyprpicker" "-a"; }
     // 屏幕两点测距：从 A 拖到 B，算直线距离，复制到剪贴板（Win+Ctrl+S）
@@ -215,8 +230,8 @@ binds {
     Mod+V      { toggle-window-floating; }
     Mod+Shift+V { switch-focus-between-floating-and-tiling; }
 
-    // 截图
-    Print      { spawn-sh "grim -g \"$(slurp)\" - | satty --filename - --copy-command wl-copy"; }
+    // 截图（同 Mod+S 的内置 UI；整屏与单窗口直达）
+    Print      { screenshot; }
     Ctrl+Print { screenshot-screen; }
     Alt+Print  { screenshot-window; }
 

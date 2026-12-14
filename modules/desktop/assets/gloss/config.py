@@ -13,7 +13,8 @@ from pathlib import Path
 
 import kdl
 
-KNOWN_KEYS = "app-id editor terminal source source-files shell target size position"
+KNOWN_KEYS = ("app-id editor terminal source source-files source-image image-types "
+              "image-editor image-format image-resize shell target size position")
 
 DEFAULTS = {
     "app-id": "gloss",
@@ -24,6 +25,16 @@ DEFAULTS = {
     "source": "wl-paste --no-newline",
     # 剪贴板里是「文件」时 wl-paste 只给 text/uri-list，两者要分开取。
     "source-files": "wl-paste --no-newline --type text/uri-list",
+    # 剪贴板里是「图片」时（niri 内置截图给的是 image/png）：{type} 换成 image-types
+    # 里逐个试的 MIME，取到第一个真有内容的。
+    "source-image": "wl-paste --type {type}",
+    "image-types": "image/png image/jpeg image/webp image/gif",
+    # 图片编辑器。{file} 是输入，{output} 是批注结果的默认落点；没写 {file} 时路径追加在末尾。
+    "image-editor": "satty --copy-command wl-copy --filename {file} --output-filename {output}",
+    # 结果扩展名（png/jpg/…）：格式由扩展名决定，编辑器跟着它写。
+    "image-format": "png",
+    # 存盘后按这个规格重采样（ImageMagick 语法：50% / 1600x900）。留空 = 不动。
+    "image-resize": "",
     "shell": "nu",
     "target": "clipboard",
     # (columns, max-lines)：宽度由列数决定（像素随字体），高度按内容行数向上取整。
@@ -43,6 +54,11 @@ class Config:
     terminal: list          # {app-id} 已替换；{columns}/{lines} 留给 cli 按内容填
     source: str
     source_files: str
+    source_image: list      # {type} 还留着，由 cli 按 image_types 逐个填
+    image_types: list
+    image_editor: list
+    image_format: str
+    image_resize: str
     shell: list
     target: str
     columns: int
@@ -81,7 +97,8 @@ def _fields(node, keys, path):
 def _read(values, doc, path):
     for node in doc.nodes:
         if node.name in ("app-id", "editor", "terminal", "source", "source-files",
-                         "shell", "target"):
+                         "source-image", "image-types", "image-editor", "image-format",
+                         "image-resize", "shell", "target"):
             values[node.name] = _string(node, path)
         elif node.name == "size":
             size = _fields(node, ("columns", "min-lines", "max-lines"), path)
@@ -114,12 +131,22 @@ def load(path=None):
     columns, min_lines, max_lines = values["size"]
     if columns <= 0 or min_lines <= 0 or max_lines < min_lines:
         raise ConfigError(f"{config_path}: size 要正数，且 max-lines ≥ min-lines")
+    image_format = values["image-format"].strip().lower().lstrip(".")
+    if not image_format.isalnum():
+        raise ConfigError(f"{config_path}: image-format 要写扩展名（png / jpg / webp …）")
+    if not values["image-editor"].strip():
+        raise ConfigError(f"{config_path}: image-editor 不能为空")
     return Config(
         app_id=app_id,
         editor=shlex.split(values["editor"]),
         terminal=[part.replace("{app-id}", app_id) for part in shlex.split(values["terminal"])],
         source=values["source"],
         source_files=values["source-files"],
+        source_image=shlex.split(values["source-image"]),
+        image_types=values["image-types"].split(),
+        image_editor=shlex.split(values["image-editor"]),
+        image_format=image_format,
+        image_resize=values["image-resize"].strip(),
         shell=shlex.split(values["shell"]),
         target=values["target"],
         columns=columns,
@@ -127,6 +154,11 @@ def load(path=None):
         max_lines=max_lines,
         position=values["position"],
     )
+
+
+def _kdl_string(text):
+    """写回 KDL 的字符串：引号和反斜杠转义。"""
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def state_dir():
@@ -141,31 +173,42 @@ def state_dir():
 
 
 def read_state():
-    """上次关闭时的位置；文件缺失/损坏一律当没有。"""
+    """上次的现场：（窗口位置, (窗口 id, app_id)）。缺失/损坏一律当没有。
+
+    记窗口 id 是为了「再按一次快捷键聚焦那扇窗」——图片分支的窗口 app-id 是编辑器
+    自己的（satty 不是 gloss），只按 app-id 认不出来。id 会被会话复用，所以连 app-id
+    一起比对。
+    """
     path = state_dir() / "state.kdl"
-    if not path.exists():
-        return None
-    try:
-        doc = kdl.parse(path.read_text())
-    except (kdl.errors.ParseError, OSError):
-        return None
-    for node in doc.nodes:
-        if node.name == "position":
-            found = {c.name: c.args[0] for c in node.nodes if c.args}
-            if "x" in found and "y" in found:
-                return (int(round(found["x"])), int(round(found["y"])))
-    return None
+    position = None
+    window = None
+    if path.exists():
+        try:
+            doc = kdl.parse(path.read_text())
+        except (kdl.errors.ParseError, OSError):
+            return None, None
+        for node in doc.nodes:
+            if node.name == "position":
+                found = {c.name: c.args[0] for c in node.nodes if c.args}
+                if "x" in found and "y" in found:
+                    position = (int(round(found["x"])), int(round(found["y"])))
+            elif node.name == "window" and len(node.args) == 2:
+                window = (int(node.args[0]), str(node.args[1]))
+    return position, window
 
 
-def write_state(position):
-    """整份重写：运行态只有位置这一件事要记。"""
-    lines = [
-        "// gloss 运行态（自动生成，勿手改）",
-        "position {",
-        f"    x {int(position[0])}",
-        f"    y {int(position[1])}",
-        "}",
-    ]
+def write_state(position=None, window=None):
+    """整份重写：要记的只有窗口位置和「哪扇窗是我开的」。"""
+    lines = ["// gloss 运行态（自动生成，勿手改）"]
+    if window is not None:
+        lines.append(f"window {int(window[0])} {_kdl_string(window[1])}")
+    if position is not None:
+        lines += [
+            "position {",
+            f"    x {int(position[0])}",
+            f"    y {int(position[1])}",
+            "}",
+        ]
     target = state_dir() / "state.kdl"
     scratch = target.with_name("state.kdl.tmp")
     scratch.write_text("\n".join(lines) + "\n")

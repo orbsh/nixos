@@ -1,12 +1,16 @@
-// gloss —— 浮动便签窗口：把剪贴板最近一条放进可拖动的小窗里改，退出写回。
+// gloss —— 浮动小窗：把一份东西丢进按内容类型选中的工具里改。
 // 装到 ~/.config/gloss/config.kdl（本仓管理：改这里再 switch）。
+//
+// 类型只看文件头部，不看扩展名：图片 → 图片编辑器，文本 → 文本编辑器，
+// 其余二进制 → shell（内容已装进 $file_content）。
 
 // 窗口身份。三处必须一致：本文件、assets/niri/config.kdl 里 app-id 相同的
 // window-rule、terminal 的 --class。终端置空（编辑器自己开窗，如 neovide）时
 // 只用于内部记账。
 app-id "gloss"
 
-// 编辑器命令；buffer 文件路径追加在最后。
+// 文本编辑器命令；文件路径追加在最后。来源是文件就改文件本身，来源是剪贴板就
+// 改 buffer，退出时按 target 写回。
 editor "nvim"
 
 // TUI 编辑器的宿主终端前缀。{app-id} 替换成上面的值；{columns}/{lines} 由内容算出来
@@ -16,19 +20,40 @@ terminal "alacritty --class={app-id} -o window.dimensions.columns={columns} -o w
 // 初始内容：命令的 stdout。默认剪贴板最近一条（文本）。
 source "wl-paste --no-newline"
 
-// 剪贴板里是「文件」时（文件管理器复制给的是 text/uri-list）：不走编辑器，直接开
-// shell，把路径设成变量交给你继续操作（单文件 let file = "…"，多文件
-// let files = ["…" "…"]）；同时导出 $env.GLOSS_FILES / $env.GLOSS_FILE 兜底。
-// shell 置 "" = 不值这份勤，退回编辑器分支。
+// 剪贴板里是「文件」时（文件管理器复制给的是 text/uri-list）：先按这些路径判类型。
 source-files "wl-paste --no-newline --type text/uri-list"
+
+// 剪贴板里是「图片」时（niri 内置截图把结果同时放进剪贴板和磁盘）：
+// {type} 依次换成 image-types 里的 MIME，取到第一个真有内容的就是它。
+source-image "wl-paste --type {type}"
+image-types "image/png image/jpeg image/webp image/gif"
+
+// 图片编辑器（同样摆成浮动窗口）。{file} 是输入，{output} 是批注结果的默认落点：
+// 输入同目录、同名加 -annotated、扩展名取 image-format。模板里没写 {file}，
+// 就把路径追加在最后（satty/swappy 之外那些「自己开窗自己存盘」的编辑器都吃这套）。
+// satty 的批注工具：矩形/箭头/直线/文字/马赛克/模糊/裁剪；Ctrl+C 回剪贴板，
+// Ctrl+S 存盘，Ctrl+Shift+S 另存（对话框里改扩展名就能换格式）。
+image-editor "satty --copy-command wl-copy --filename {file} --output-filename {output}"
+
+// 结果扩展名。格式跟着扩展名走：png 稳，jpg 小（satty 存盘走 gdk-pixbuf，png/jpeg/bmp/ico 可写）。
+image-format "png"
+
+// 存盘后按这个规格重采样（ImageMagick 语法：50%、1600x900、x1080）。留空 = 不动。
+// 只管存盘的那一份：只按 Ctrl+C 回剪贴板、没落盘的，没有东西可缩。
+image-resize ""
+
+// 其它二进制（认不出来的文件）走会话：把路径设成变量交给你继续操作——单文件
+// let file = "…"，多文件 let files = ["…" "…"]；内容另存进 file_content
+// （单文件是一份内容，多文件是逐份的列表）。nu 的变量名不允许带 `-`，所以是
+// $file_content 而不是 $file-content。同时导出 $env.GLOSS_FILES / $env.GLOSS_FILE 兜底。
 shell "nu"
 
-// 保存去处："clipboard" 写回剪贴板；否则当路径处理——
+// 保存去处（只对文本分支有意义）："clipboard" 写回剪贴板；否则当路径处理——
 // 目录则写入 gloss-<时间戳>.txt，其余情况当文件路径。
 target "clipboard"
 
 // 窗口尺寸：columns = 宽度（格）；高度按内容折行后的行数算，夹在 min/max 之间
-// （默认 12 行起步，短内容也不至于只剩条缝）。
+// （默认 12 行起步，短内容也不至于只剩条缝）。图片分支不用这套，窗口尺寸由编辑器按图算。
 size {
     columns 92
     min-lines 12
