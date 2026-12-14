@@ -18,9 +18,11 @@
   适配器（ad_*.py，一个 launcher 一个文件）
       NAME
       ACTIVATION                   "external"：它跑独立的进程来激活，需要一段写进自己配置的 exec
-                                   "inline"：选择从同一进程的 stdout 回来
+                                   （exec 只回传显示文本、还得过 shell，见 ad_noctalia 的说明）
+      ACTIVATION                   "inline"：选择从同一进程的 stdout 回来，驱动器按行号把选择
+                                   对回记录——没有 shell，也就没有转义/payload 解析
       MULTI_ACTION / KEYS          同一个选中项能不能按不同按键做不同的事（KEYS: 按键名 -> 拿什么识别）
-      render(records)              条目怎么显示（分列、图标、badge、payload 放哪）
+      render(records)              条目怎么显示（一行一个，列用 core.COLUMN_SEP 拼）
       open_picker(prefix)          怎么按前缀打开（external）
       pick(prefix, rows)           怎么在同进程里拿选择（inline）
       stanza(...)                  要写进它自己配置的那一段
@@ -43,6 +45,10 @@ SESSION_TTL = 180.0
 
 PROVIDER_NAMES = ["winmru", "herdr"]
 ADAPTER_NAMES = ["noctalia", "rofi"]
+
+# 条目行的列分隔符。这一行既是「显示文本」又是「回传的 payload」（dmenu 型 launcher
+# 不给别的通道），所以它是适配器与 provider 之间的协议，写在一处，别各写各的。
+COLUMN_SEP = " · "
 
 
 def provider(name):

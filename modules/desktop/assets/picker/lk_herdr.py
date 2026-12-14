@@ -160,15 +160,16 @@ def records(anchor=None):
 
 
 def _normalize(line):
-    """只留标题：去掉描述列、去掉 focused 星标、去空白（星标轮次之间会变）。"""
-    text = (line or "").split("\t")[0].strip()
+    """只留标题：去掉描述、去掉 focused 星标、去空白（星标轮次之间会变）。"""
+    text = (line or "").split(core.COLUMN_SEP, 1)[0].strip()
     return text[2:].strip() if text.startswith("* ") else text
 
 
 def resolve(selection, session=None):
     rows = _rows()
     selection = (selection or "").rstrip("\n")
-    exact = next((r for r in rows if f"{r['title']}\t{r['subtitle']}" == selection), None)
+    exact = next((r for r in rows
+                  if f"{r['title']}{core.COLUMN_SEP}{r['subtitle']}" == selection), None)
     if exact:
         return exact
     want = _normalize(selection)

@@ -1,12 +1,17 @@
-"""noctalia 适配器：dmenu 型 provider（外置激活）。
+"""noctalia 适配器：把条目交给 `noctalia dmenu`，选择从 stdout 回来（inline 激活）。
 
-它给的两件东西决定了这层的形状：
-  command  跑一次拿到行，行是「标题<TAB>描述」纯文本，没有 id、没有图标字段
-           （第三列不会被隐藏，会被当成描述显示出来）；
-  exec     选中后单独起一个进程，只把「显示文本」交回来，{selection} 是纯文本替换、
-           不加引号——所以模板自己写单引号，标题里的 ' 必须换成同形的 ’ 免得闭合引号。
-一条 entry 只有一个 exec，所以同一个选中项无法按不同按键做不同的事：
-CAPABILITIES.multi_action = False，ALTERNATES 由快捷键各带一个 verb 打开来代替。
+为什么不用 `[shell.launcher.dmenu.entry]`：那条通道的 `exec` 只拿回一行**显示文本**，
+而且是被原样拼进 `/bin/sh -lc` 的（空格拆参数、行首 `#` 把命令尾巴当注释吞掉），于是
+只能把整行编码成一个 shell 词再还原——绕一圈还只是为了让 shell 别误解。
+
+`noctalia dmenu` 没有这个问题：stdin 进条目、面板显示（就是启动器那个面板）、选中项从
+stdout 原样回来。列表在本进程手里，选择按**行号索引**对回条目（cli 里做的事），所以
+标题里是空格、引号、`#`、`|` 都无所谓，一个字节都不用改。
+
+代价与边界：
+  - 一个激活入口：dmenu 没有自定义键，多动作靠快捷键各带一个 verb 打开（ALTERNATES 用不上）。
+  - 面板顺序 = 我们给的顺序（实测 6 条原样）；一旦输入文字，宿主会按模糊分重排，但
+    回来的仍是某一条的原文，索引照样对得上。
 """
 
 import glob
@@ -17,14 +22,11 @@ import subprocess
 import core
 
 NAME = "noctalia"
-ACTIVATION = "external"
+ACTIVATION = "inline"
 
-# 一条 dmenu entry 只有一个 exec，同一个选中项无法按不同按键做不同的事。
-# 这里的 ALTERNATES 用不上：两个方向各由一个快捷键带自己的 verb 打开。
+# `noctalia dmenu` 只有一个激活入口（回车），没有自定义键。
 MULTI_ACTION = False
 KEYS = {}
-
-RUN = "~/.config/picker/run"
 
 
 def _which(name):
@@ -39,32 +41,22 @@ def _which(name):
     return None
 
 
-def _quote(text):
-    """{selection} 由模板里的单引号包住：标题里的 ' 会把引号闭合，换成同形 ’ 保可读。"""
-    return (text or "").replace("'", "\u2019")
-
-
 def render(records):
-    return "\n".join("{}\t{}".format(_quote(r.get("title", "")), _quote(r.get("subtitle", "")))
+    """一行一个条目：标题 + 分隔符 + 描述。只是显示文本，回传后按行号对回记录。"""
+    return "\n".join(core.COLUMN_SEP.join((r.get("title") or "", r.get("subtitle") or ""))
                      for r in records)
 
 
-def open_picker(prefix):
-    argv = [_which("noctalia") or "noctalia", "msg", "panel-open", "launcher", "/" + prefix]
-    out = subprocess.run(argv, capture_output=True, text=True, check=False)
+def pick(prefix, rows):
+    """跑一次 `noctalia dmenu`，返回 (选中的行, None)；取消返回 (None, None)。
+
+    面板由它自己打开，所以没有 "open_picker" 那一步：`picker open <provider> <verb>`
+    记完会话就直接进这里。
+    """
+    argv = [_which("noctalia") or "noctalia", "dmenu", "-p", "/" + prefix]
+    out = subprocess.run(argv, input=rows, capture_output=True, text=True, check=False)
     if out.returncode != 0:
-        core.note(f"panel-open failed: {out.stderr.strip()}")
-
-
-def stanza(name, prefix, label, glyph):
-    """外置激活要在 noctalia 自己的配置里写的一段（`picker config` 打印它，防手抄漂移）。"""
-    lines = [
-        f"[shell.launcher.dmenu.entry.{name}]",
-        'command = "' + RUN + " list " + name + '"',
-        'exec    = "' + RUN + " act " + name + " '{selection}'" + '"',
-        'prefix  = "' + prefix + '"',
-        'label   = "' + label + '"',
-        'glyph   = "' + glyph + '"',
-        "global  = false",
-    ]
-    return "\n".join(lines)
+        core.note(f"dmenu exited {out.returncode}: {out.stderr.strip()}")
+        return None, None
+    line = out.stdout.rstrip("\n")
+    return (line, None) if line else (None, None)

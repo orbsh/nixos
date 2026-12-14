@@ -138,12 +138,12 @@ def records(anchor):
 
 
 def resolve(selection, session=None):
-    """从回传文本里取回窗口 id：优先描述列末尾的 `#<id>`，取不到再按标题匹配。"""
+    """从回传文本里取回窗口 id：优先描述末尾的 `#<id>`，取不到再按标题匹配。"""
     text = (selection or "").rstrip("\n")
     m = re.search(r"#(\d+)\s*$", text)
     if m:
-        return {"id": m.group(1), "title": text.split("\t")[0]}
-    head = text.split("\t")[0].strip().lstrip("* ").strip()
+        return {"id": m.group(1), "title": text.split(core.COLUMN_SEP, 1)[0]}
+    head = text.split(core.COLUMN_SEP, 1)[0].strip().lstrip("* ").strip()
     for row in records((session or {}).get("anchor")):
         if row["title"].lstrip("* ").strip() == head:
             return row

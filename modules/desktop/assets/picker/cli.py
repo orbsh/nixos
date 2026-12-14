@@ -3,9 +3,10 @@
 
 子命令：
   providers                           列 provider、它的前缀与动作
-  list <provider>                     launcher 的 command：输出条目行
+  list <provider>                     dmenu 的 command：输出纯文本条目行
   open <provider> [verb]              快捷键：记会话（锚点 + verb）再打开面板
-  act <provider> [selection]          launcher 的 exec：还原条目并执行
+                                       inline 适配器（noctalia dmenu / rofi）在这里就地取选择
+  act <provider> [selection]          dmenu 的 exec：从回传文本还原条目
   config [provider ...]               打印该适配器需要的配置片段（适配器用 --adapter 指定）
 
 会话记录（~/.cache/picker/session.json）不是多余的：launcher 打开的那一刻「当前窗口」
@@ -29,6 +30,18 @@ def cmd_providers(_args):
         verbs = ", ".join(sorted(getattr(p, "ACTIONS", {}))) or "(none)"
         print(f"{name:8s} /{p.PREFIX:4s} {p.LABEL:14s} verbs: {verbs}")
     return 0
+
+
+def _by_selection(records, rows, selection):
+    """把回传的显示行按行号对回记录。
+
+    inline 激活（`noctalia dmenu`、rofi）把选择从同一进程的 stdout 交回来，没有 shell
+    参与，所以不需要从文本里反解 payload——行号就是身份，标题里有什么字符都无所谓。
+    """
+    for idx, line in enumerate(rows.split("\n")):
+        if line == selection:
+            return records[idx] if idx < len(records) else None
+    return None
 
 
 def cmd_list(args):
@@ -69,12 +82,14 @@ def cmd_open(args):
                        if getattr(a, "MULTI_ACTION", False) else {}),
     }
     if a.ACTIVATION == "inline":
-        selection, key = a.pick(p.PREFIX, a.render(p.records(anchor)))
+        records = p.records(anchor)
+        rows = a.render(records)
+        selection, key = a.pick(p.PREFIX, rows)
         if not selection:
             return 0
-        rec = p.resolve(selection, session)
+        rec = _by_selection(records, rows, selection)
         if rec is None:
-            core.note(f"open: cannot resolve {selection!r}")
+            core.note(f"open: selection not in list: {selection!r}")
             return 1
         return _dispatch(p, rec, session, key)
     core.write_session(session)
@@ -99,9 +114,12 @@ def cmd_act(args):
 def cmd_config(args):
     a = core.adapter(args.adapter)
     names = args.providers or core.PROVIDER_NAMES
+    stanza = getattr(a, "stanza", None)
+    if stanza is None:
+        raise SystemExit(f"picker: adapter {a.NAME!r} 没有配置片段要写（条目由 provider 出）")
     for name in names:
         p = core.provider(name)
-        print(a.stanza(name, p.PREFIX, p.LABEL, p.GLYPH))
+        print(stanza(name, p.PREFIX, p.LABEL, p.GLYPH))
         print()
     return 0
 
@@ -112,6 +130,7 @@ def main(argv):
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("providers", help="列 provider 与它们的动作")
+
 
     p_list = sub.add_parser("list", help="输出条目行（launcher 的 command）")
     p_list.add_argument("provider")

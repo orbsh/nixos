@@ -73,30 +73,15 @@ enabled = [ "local/cwd" ]
 # （选目录 → 选打开方式：herdr / neovide / 文件管理器），dmenu 单动作做不到。
 # provider 声明在 assets/noctalia/plugins/local/cwd/plugin.toml，prefix = "q"。
 
-# 启动器条目全部由 picker 出（领域 provider + launcher 适配器，见 ~/.config/picker/）。
-# 这两段的权威来源是 `~/.config/picker/run config noctalia`，改这里时对一遍。
-# exec 拿到的 {selection} 是「标题<TAB>描述」原样行：窗口 id 与 herdr 的 value 由各自
-# 的 provider 从这行文本里还原（回传只有文本，这是 dmenu 的边界）。
+# 窗口 MRU 与 herdr 菜单**不在这份启动器配置里**：picker 自己用 `noctalia dmenu` 弹
+# 列表（同一个启动器面板，条目从 stdin 进、选择从 stdout 回 picker 进程），按键直接
+# `picker open <provider> <verb>`。两条被否掉的路，别再绕回去：
+#   - [shell.launcher.dmenu.entry]：exec 只拿回显示文本，且被原样拼进 /bin/sh -lc，
+#     标题里的空格会拆成多个参数、行首 # 会把命令尾巴当注释，只能靠"把整行编码成
+#     一个 shell 词"来绕；
+#   - Luau [[launcher_provider]]：条目带 id、onActivate(id) 本来是正解，但本机 5.7.0
+#     的本地插件 provider 实测不应答（`plugins list` 显示 enabled 也一样，见 skill）。
 
-# herdr agent/workspace 切换（原 walker 的 menus:herdr；Mod+grave 直达 /h）
-[shell.launcher.dmenu.entry.herdr]
-command = "~/.config/picker/run list herdr"
-exec    = "~/.config/picker/run act herdr '{selection}'"
-prefix  = "h"
-label   = "herdr"
-glyph   = "users"
-global  = false
-
-# 窗口 MRU（niri 每个窗口自带 focus_timestamp，倒序即 Alt+Tab 顺序）。
-# 内置 /win 只按合成器上报顺序 + 模糊匹配，没有 MRU；这条补上。
-# Mod+Shift+Comma / Period 也走这条：打开时记下方向，选中后把窗口挪到当前窗口的左/右。
-[shell.launcher.dmenu.entry.winmru]
-command = "~/.config/picker/run list winmru"
-exec    = "~/.config/picker/run act winmru '{selection}'"
-prefix  = "mr"
-label   = "windows-mru"
-glyph   = "app-window"
-global  = false
 
 # ── 会话动作（状态栏 Session 面板 / 启动器 /session / 控制中心 / 锁屏按钮共用同一份列表）──
 # 声明动作数组会整体替换默认五项，故按默认顺序显式列出其余四项：去掉 shutdown。

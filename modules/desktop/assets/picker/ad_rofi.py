@@ -11,6 +11,8 @@
 
 import subprocess
 
+import core
+
 NAME = "rofi"
 ACTIVATION = "inline"
 
@@ -23,8 +25,7 @@ KEYS = {"return": 0, "shift+return": 10}
 def render(records):
     out = []
     for r in records:
-        sub = r.get("subtitle") or ""
-        out.append(f"{r.get('title', '')} — {sub}" if sub else r.get("title", ""))
+        out.append(core.COLUMN_SEP.join((r.get("title") or "", r.get("subtitle") or "")))
     return "\n".join(out)
 
 

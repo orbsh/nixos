@@ -122,8 +122,10 @@ binds {
     // 清空所有悬着的通知：消息没有时限，不会被自动收走，攒够了手动清
     Mod+Shift+Tab  { spawn-sh "noctalia msg notification-clear-active"; }
 
-    // 窗口切换：/mr = MRU 列表（当前窗口排最后并标 *），回车 focus
-    Alt+grave  { spawn-sh "noctalia msg panel-open launcher /mr"; }
+    // 窗口切换：MRU 列表（当前窗口排最后并标 *），选中即 focus。
+    // 列表由 picker 自己经 `noctalia dmenu` 弹出（面板同一套 UI，选择从 stdout 回来），
+    // 不再走 launcher 的 /mr —— 那条通道只回传显示文本、还要经过 shell。
+    Alt+grave  { spawn-sh "~/.config/picker/run open winmru focus"; }
 
     // mudra web 控制台
     Mod+grave  { spawn "mudra" "ui"; }
@@ -135,11 +137,11 @@ binds {
     // 注：niri 默认把 Mod+Q 给 close-window，这里占用了；关窗仍可用 Mod+Ctrl+C。
     Mod+Q { spawn "gloss"; }
 
-    // herdr agent/workspace 切换：/h 直达，回车 focus
-    Alt+Space  { spawn-sh "noctalia msg panel-open launcher /h"; }
+    // herdr agent/workspace 切换：选中即 focus
+    Alt+Space  { spawn-sh "~/.config/picker/run open herdr focus"; }
 
-    // 把窗口挪到当前窗口旁边：开 /mr，选中一个窗口，把它挪到「按快捷键那一刻的当前窗口」
-    // 的左边或右边（方向由打开时记下的 verb 决定，选中后回车执行）。
+    // 把窗口挪到当前窗口旁边：开 MRU 列表，选中一个窗口，把它挪到「按快捷键那一刻的
+    // 当前窗口」的左边或右边（方向由打开时记下的 verb 决定，选中后执行）。
     Mod+Comma  { spawn-sh "~/.config/picker/run open winmru move-left"; }
     Mod+Period { spawn-sh "~/.config/picker/run open winmru move-right"; }
 
