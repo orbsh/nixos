@@ -18,6 +18,7 @@ import glob
 import os
 import shutil
 import subprocess
+import time
 
 import core
 
@@ -54,9 +55,15 @@ def pick(prefix, rows):
     记完会话就直接进这里。
     """
     argv = [_which("noctalia") or "noctalia", "dmenu", "-p", "/" + prefix]
+    started = time.monotonic()
     out = subprocess.run(argv, input=rows, capture_output=True, text=True, check=False)
+    elapsed = (time.monotonic() - started) * 1000
     if out.returncode != 0:
-        core.note(f"dmenu exited {out.returncode}: {out.stderr.strip()}")
+        # 取消（Esc / 点空白）也是非 0，所以要把"立刻退出"和"用户关掉"分开记：
+        # 前者是面板没起来（常见原因：上一个 dmenu 会话还挂着），后者才正常。
+        core.note(f"dmenu rc={out.returncode} in {elapsed:.0f}ms stderr={out.stderr.strip()!r}")
+        if elapsed < 500:
+            core.note("dmenu 立刻退出：面板没起来（上一个 dmenu 会话没清掉？）")
         return None, None
     line = out.stdout.rstrip("\n")
     return (line, None) if line else (None, None)
