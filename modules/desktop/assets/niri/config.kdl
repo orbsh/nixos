@@ -161,9 +161,12 @@ binds {
     Mod+Shift+Z { spawn-sh "noctalia msg session lock"; }
 
     // 截图（区域，同 Print）
-    Mod+S      { screenshot; }
-    // 取色：hyprpicker 点屏幕，自动复制 hex 到剪贴板
-    Mod+Shift+S { spawn "hyprpicker" "-a"; }
+    // 区域截图 → satty 里批注（箭头/文字/马赛克），Ctrl+S 存盘、Ctrl+C 进剪贴板。
+    // niri 内置的 screenshot 没有编辑，所以区域这条换成 grim+slurp+satty；
+    // 整屏与单窗口仍用内置（单窗口要合成器给几何，grim 拿不到）。
+    Mod+S      { spawn-sh "grim -g \"$(slurp)\" - | satty --filename - --copy-command wl-copy"; }
+    // 取色：hyprpicker 点屏幕，自动复制 hex 到剪贴板（挪开 Mod+Shift+S，让给截图家族）
+    Mod+Shift+C { spawn "hyprpicker" "-a"; }
     // 屏幕两点测距：从 A 拖到 B，算直线距离，复制到剪贴板（Win+Ctrl+S）
     Mod+Ctrl+S { spawn "niri-measure"; }
 
@@ -213,7 +216,7 @@ binds {
     Mod+Shift+V { switch-focus-between-floating-and-tiling; }
 
     // 截图
-    Print      { screenshot; }
+    Print      { spawn-sh "grim -g \"$(slurp)\" - | satty --filename - --copy-command wl-copy"; }
     Ctrl+Print { screenshot-screen; }
     Alt+Print  { screenshot-window; }
 

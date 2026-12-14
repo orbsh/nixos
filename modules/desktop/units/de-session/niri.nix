@@ -67,7 +67,9 @@ in
   # niri 读取 ~/.config/niri/config.kdl（NixOS 层 programs.niri 只负责安装+注册会话，不管理配置）
   # 写成函数是为了拿到 Home Manager 的 lib（`lib.hm.dag` 只在 HM 侧存在）。
   home-manager.users.${user} = { lib, ... }: {
-    home.packages = [ pkgs.noctalia pkgs.swayidle pkgs.hyprpicker pkgs.xwayland-satellite measure ];
+    # grim/slurp/satty：区域截图 + 批注（niri 实现了 wlr-screencopy，grim 可用）
+    home.packages = [ pkgs.noctalia pkgs.swayidle pkgs.hyprpicker pkgs.xwayland-satellite
+                      measure pkgs.grim pkgs.slurp pkgs.satty ];
 
     xdg.configFile."niri/config.kdl" = {
       source = ../../assets/niri/config.kdl;

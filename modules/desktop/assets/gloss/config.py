@@ -27,7 +27,7 @@ DEFAULTS = {
     "shell": "nu",
     "target": "clipboard",
     # (columns, max-lines)：宽度由列数决定（像素随字体），高度按内容行数向上取整。
-    "size": (92, 40),
+    "size": (92, 12, 40),
     "position": None,
 }
 
@@ -46,6 +46,7 @@ class Config:
     shell: list
     target: str
     columns: int
+    min_lines: int
     max_lines: int
     position: tuple | None
 
@@ -83,8 +84,8 @@ def _read(values, doc, path):
                          "shell", "target"):
             values[node.name] = _string(node, path)
         elif node.name == "size":
-            size = _fields(node, ("columns", "max-lines"), path)
-            values["size"] = (size["columns"], size["max-lines"])
+            size = _fields(node, ("columns", "min-lines", "max-lines"), path)
+            values["size"] = (size["columns"], size["min-lines"], size["max-lines"])
         elif node.name == "position":
             pos = _fields(node, ("x", "y"), path)
             values["position"] = (pos["x"], pos["y"])
@@ -110,9 +111,9 @@ def load(path=None):
     app_id = values["app-id"]
     if not app_id:
         raise ConfigError(f"{config_path}: app-id 不能为空")
-    columns, max_lines = values["size"]
-    if columns <= 0 or max_lines <= 0:
-        raise ConfigError(f"{config_path}: size 必须是正数")
+    columns, min_lines, max_lines = values["size"]
+    if columns <= 0 or min_lines <= 0 or max_lines < min_lines:
+        raise ConfigError(f"{config_path}: size 要正数，且 max-lines ≥ min-lines")
     return Config(
         app_id=app_id,
         editor=shlex.split(values["editor"]),
@@ -122,6 +123,7 @@ def load(path=None):
         shell=shlex.split(values["shell"]),
         target=values["target"],
         columns=columns,
+        min_lines=min_lines,
         max_lines=max_lines,
         position=values["position"],
     )

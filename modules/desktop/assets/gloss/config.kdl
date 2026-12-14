@@ -27,10 +27,11 @@ shell "nu"
 // 目录则写入 gloss-<时间戳>.txt，其余情况当文件路径。
 target "clipboard"
 
-// 窗口尺寸：columns = 宽度（格），max-lines = 高度上限（行）。
-// 实际高度按内容折行后的行数算，所以短内容就是小窗。
+// 窗口尺寸：columns = 宽度（格）；高度按内容折行后的行数算，夹在 min/max 之间
+// （默认 12 行起步，短内容也不至于只剩条缝）。
 size {
     columns 92
+    min-lines 12
     max-lines 40
 }
 

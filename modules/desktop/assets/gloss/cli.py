@@ -127,15 +127,16 @@ def run(cfg, state_dir):
     """两条分支：剪贴板是「文本」→ 编辑器；是「文件」→ 直接开会话把路径交出去。"""
     paths = file_paths(cfg.source_files)
     buffer_path = state_dir / "buffer.md"      # .md：nvim 按 markdown 打开
+    fit = lambda rows: max(cfg.min_lines, min(cfg.max_lines, rows))
     if paths:
-        lines = min(cfg.max_lines, 10)
+        lines = fit(12)                        # 交互 shell：默认 12 行
         argv = terminal_argv(cfg, lines) + cfg.shell + ["-e", shell_init(paths)]
         env = dict(os.environ, GLOSS_FILES="\n".join(paths),
                    GLOSS_FILE=paths[0] if len(paths) == 1 else "")
     else:
         text = read_source(cfg.source)
         buffer_path.write_text(text)
-        lines = min(cfg.max_lines, display_rows(text, cfg.columns))
+        lines = fit(display_rows(text, cfg.columns))
         argv = terminal_argv(cfg, lines) + cfg.editor + [str(buffer_path)]
         env = dict(os.environ)
 
