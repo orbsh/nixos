@@ -1,5 +1,5 @@
 # 核心桌面预设：层级根（桌面骨架 + 输入法/字体/无障碍 + 基础 HM 配置）
-# extra/full 在此层叠加：extra = core + apps-extra + rime；full = extra + apps-im + laptop + networkmanager + mudra
+# extra/full 在此层叠加：extra = core + apps-extra + rime；full = extra + apps-im + laptop + networkmanager + skiff
 { pkgs, user, theme, ... }: {
   imports = [
     ./units/theme.nix             # 主题选择（desktop.theme → _module.args.theme）

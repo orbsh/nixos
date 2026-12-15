@@ -55,14 +55,6 @@ window-rule {
     default-window-height { fixed 920; }
 }
 
-// mudra 的页面窗口（chromium --app，app-id 形如 chrome-example.com__-Default）：
-// 别的应用里点开一个链接时，新窗口必须出现在列表里但不抢焦点——焦点留给读者刚才在看的东西。
-// 控制台自己的窗口（也是 --app）由 mudra 显式聚焦，所以这条规则不碍事。
-window-rule {
-    match app-id=r#"^chrome-"#
-    open-focused false
-}
-
 // 常用大窗口应用：打开即全宽
 window-rule {
     match app-id="vivaldi-stable"
@@ -143,9 +135,8 @@ binds {
     // 不再走 launcher 的 /mr —— 那条通道只回传显示文本、还要经过 shell。
     Alt+grave  { spawn-sh "~/.config/picker/run open winmru focus"; }
 
-    // 浏览器：skiff 是主入口（Mod+grave），mudra 作为过渡期备胎（Mod+Shift+grave）。
-    Mod+grave       { spawn "skiff"; }
-    Mod+Shift+grave { spawn "mudra" "ui"; }
+    // 浏览器：skiff（Mod+grave 把已开的窗口拉到眼前，没开才新建）
+    Mod+grave { spawn "skiff"; }
 
     // 浮动便签（gloss）：剪贴板里是「文件」（文件管理器复制）就开 nu，路径进 $clip；
     // 是「直接复制的内容」则按头部判——文本进 nvim 小窗（退出写回剪贴板），图片（也就是
@@ -212,7 +203,7 @@ binds {
     Mod+Ctrl+Home { move-column-to-first; }
     Mod+Ctrl+End  { move-column-to-last; }
 
-    // 工作区循环（Mod+Shift+Tab 让给「清空通知」，Mod+Shift+grave 让给 mudra）
+    // 工作区循环（Mod+Shift+Tab 让给「清空通知」）
     Mod+Alt+grave  { focus-workspace-previous; }
 
     // 布局

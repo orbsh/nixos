@@ -70,7 +70,7 @@ flake.nix 扫描 hosts/ 目录
 |------|------|------|
 | `core`（QEMU 虚拟机） | 层级根 | apps-core, de-session（桌面子系统）, greetd, 输入法, 字体, 无障碍, rbw |
 | `extra`（便携盘） | = core + 增量 | apps-extra, rime |
-| `full`（工作站） | = extra + 增量 | apps-im, laptop, networkmanager, mudra, wl-clipboard, udisks2 |
+| `full`（工作站） | = extra + 增量 | apps-im, laptop, networkmanager, skiff, wl-clipboard, udisks2 |
 
 **设计原则**：逐层 `import`（`extra` imports `core`，`full` imports `extra`），每层只声明自己的增量，公共层在 core 定义后继承。桌面子系统（`niri` 及 DE→组件关联表）统一收敛于 `units/de-session/`；`cosmic` 已移除，`hyprland` / `quickshell` / `eww` / `vicinae` 未引入，均在 `legacy/`。
 
@@ -107,7 +107,7 @@ hosts/workstations/default.nix          # 域名 workstations，节点表 { orbi
         ├── profiles/workstation.nix
         │     ├── modules/system/extra.nix        (core ⊂ extra：sys/kanata/base/nix/gc/users/network/container/nushell/hardware + HM home-*)
         │     ├── modules/dev/fullstack.nix       (python/rust/javascript/haskell/k8s/wasm/data-tools/net-tools/jcode)
-        │     ├── modules/desktop/full.nix        (extra ⊂ full：core + apps-extra + rime + apps-im/laptop/networkmanager/mudra)
+        │     ├── modules/desktop/full.nix        (extra ⊂ full：core + apps-extra + rime + apps-im/laptop/networkmanager/skiff)
         │     ├── modules/services/virt.nix       (libvirtd/virt-manager)
         │     ├── modules/services/hermes-system.nix
         │     ├── modules/services/harmonia.nix   (本地二进制缓存 :5100)
@@ -146,7 +146,7 @@ hosts/portable/default.nix
 
 **与 workstation 的区别**：
 - 无 `dev/fullstack.nix`（无开发工具链），改引 `dev/rescue.nix`
-- 用 `extra.nix` 而非 `full.nix`（无 apps-im / laptop / networkmanager / mudra）
+- 用 `extra.nix` 而非 `full.nix`（无 apps-im / laptop / networkmanager / skiff）
 - 移动盘：`boot.loader.efi.canTouchEfiVariables = false`（避免写到宿主机 EFI）
 - 启用 `getty.autologinUser`；`udisks2` 由 `desktop/full.nix` 声明，portable 走 `extra.nix` 故在本 profile 单独开
 - nushell `developMode = false` → 经 flake input 部署（详见 [ADR-003](docs/adr/003-nushell-version-develop-mode.md)）
@@ -321,7 +321,7 @@ nixos/
 │   ├── desktop/                  # 桌面预设
 │   │   ├── core.nix              # 基础桌面（层级根：QEMU）
 │   │   ├── extra.nix             # 扩展桌面（core + apps-extra + rime）
-│   │   ├── full.nix              # 完整桌面（extra + apps-im/laptop/networkmanager/mudra 增量）
+│   │   ├── full.nix              # 完整桌面（extra + apps-im/laptop/networkmanager/skiff 增量）
 │   │   └── units/                # 桌面组件单元 + HM 单元（home-terminals, home-xdg）
 │   ├── dev/                      # 开发工具模块
 │   │   ├── server.nix            # 服务器开发工具

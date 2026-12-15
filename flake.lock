@@ -102,22 +102,6 @@
         "url": "https://github.com/orbsh/emacs"
       }
     },
-    "my-mudra-config": {
-      "locked": {
-        "lastModified": 1797213414,
-        "narHash": "sha256-ErK+qfJJzrsb6FA4Ho3o9y/EYeHP6Uq7DpkIJQCRSE4=",
-        "ref": "refs/heads/main",
-        "rev": "922d41e569b9ded7c859e0d0d66a0cdade6b5bd1",
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/orbsh/mudra"
-      },
-      "original": {
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/orbsh/mudra"
-      }
-    },
     "my-nushell-config": {
       "locked": {
         "lastModified": 1794472933,
@@ -282,7 +266,6 @@
         "home-manager": "home-manager",
         "moonbit-overlay": "moonbit-overlay",
         "my-emacs-config": "my-emacs-config",
-        "my-mudra-config": "my-mudra-config",
         "my-nushell-config": "my-nushell-config",
         "my-nvim-config": "my-nvim-config",
         "nix2container": "nix2container",

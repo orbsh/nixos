@@ -17,8 +17,7 @@ let
   # 浏览器
   browser = "vivaldi-stable.desktop";
 
-  # 网址协议交给 skiff（收进列表，不弹窗），desktop 项由 desktop/units/skiff.nix 装；
-  # mudra 的处理器仍装着、只是不再是默认（过渡期按名字可以叫回来）。
+  # 网址协议交给 skiff（收进列表，不弹窗），desktop 项由 desktop/units/skiff.nix 装。
   # 本地 .html 与 mailto 仍归 browser。
   urlHandler = "skiff-url.desktop";
 

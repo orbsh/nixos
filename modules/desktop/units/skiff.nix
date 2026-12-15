@@ -1,10 +1,10 @@
-# skiff: 自持渲染器的浏览器（CEF），mudra 的继任者
+# skiff: 自持渲染器的浏览器（CEF）
 # https://github.com/orbsh/skiff
 #
-# 部署形态与 mudra 一致：仓库符号链接到 ~/.config/skiff（developMode 下指向本地 git，
-# 改代码即生效），二进制是仓内 cargo 产物（release 优先、debug 回退）。
+# 部署形态：二进制是仓内 cargo 产物（release 优先、debug 回退），配置留在
+# ~/.config/skiff（用户的 config.kdl / local.kdl，不链仓库）。
 #
-# 与 mudra 的关键差别：skiff 直接链接 libcef.so，运行时要有 CEF 分发包在
+# skiff 直接链接 libcef.so，运行时要有 CEF 分发包在
 # LD_LIBRARY_PATH 上。那套环境是 skiff 仓的 devShell 提供的（flake.nix 里按本机
 # nixpkgs 钉好的 glib/gtk3/NSS/X11/ALSA/gbm/libglvnd），所以启动器走 `nix develop`
 # 取环境再 exec——环境只在这一处定义，不在这里抄一份库清单（抄了就会和 flake 漂移）。
@@ -128,9 +128,8 @@
     esac
   '';
   # URL handler：别的应用里点了个链接，就把它**收进列表**，不弹窗。
-  # 与 mudra 的 `open --background` 同一个形状（一行 closed page + 后台取标题图片），差别是
-  # 这里没有常驻守护进程，所以保存动作 detach 到后台立即返回——点链接的应用不该等一次
-  # nix develop 求值 + 一次离屏渲染。落盘走 skiffd save（ADR-0010）。
+  # 一行 closed page + 后台取标题图片；保存动作 detach 到后台立即返回——点链接的应用
+  # 不该等一次 nix develop 求值 + 一次离屏渲染。落盘走 skiffd save（ADR-0010）。
   skiffUrl = pkgs.writeShellScriptBin "skiff-url" ''
     [ "$#" -ge 1 ] || exit 2
     log="''${XDG_STATE_HOME:-$HOME/.local/state}/skiff/url.log"
@@ -150,7 +149,7 @@ in {
           run ${envTick} || true
         '';
 
-        # 不叫 skiff.desktop 而叫 skiff-url.desktop：它不是应用，是一个动词（同 mudra 的约定）。
+        # 不叫 skiff.desktop 而叫 skiff-url.desktop：它不是应用，是一个动词。
         # NoDisplay：启动器里不出现，只做 http(s) 的协议处理器。
         xdg.dataFile."applications/skiff-url.desktop".text = ''
           [Desktop Entry]
