@@ -39,12 +39,12 @@ nushell 的「版本」（overlay 控制）和「配置部署方式」（develop
 
 | 版本来源 | Develop Mode | 场景 |
 |------|------|------|
-| Overlay（最新版） | `true` | **workstations**：最新版 + 本地配置实时编辑 |
+| Overlay（最新版） | `true` | **orbit**（workstations 域）：最新版 + 本地配置实时编辑 |
 | 官方 nixpkgs | `false` | **k8s/server/portable/ISO**：稳定版本 + 固化配置 |
 | Overlay | `false` | 测试新版 nushell 但用固化配置 |
 | 官方 nixpkgs | `true` | 用稳定版但调试本地配置 |
 
 ### 当前配置
 
-- **workstations** → overlay + developMode=true（开发机组合）
-- **k8s/server/portable/ISO** → 官方 + developMode=false（生产组合）
+- **orbit**（workstations 域） → overlay + developMode=true（开发机组合）
+- **其它 host（含 team-alice / team-bob、k8s/server/portable/ISO）** → 官方 + developMode=false（生产组合）

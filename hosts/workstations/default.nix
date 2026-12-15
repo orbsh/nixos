@@ -13,6 +13,8 @@
     hostname = "workstation";
     #desktop.theme = "flexoki-light";
     desktop.theme = "gruvbox-light";
+    # 开发模式（符号链接到本地 git）：只有 orbit；team-alice / team-bob 不设，走默认发布模式
+    programs.developMode = true;
     imports = [
       inputs.disko.nixosModules.disko
       ./orbit/hardware.nix

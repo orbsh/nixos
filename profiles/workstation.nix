@@ -1,4 +1,4 @@
-{ inputs, config, user, lib, pkgs, ... }: {
+{ inputs, config, user, pkgs, ... }: {
   imports = [
     # 系统层级：extra = core + 工作站扩展（层级式，core 由 extra 继承）
     ../modules/system/extra.nix
@@ -64,9 +64,6 @@
   # （swap 为 zram，tmpfs 页换出后仍在内存，无泄压）；SSD 顺序写损耗可接受
   boot.tmp.useTmpfs = false;
   boot.tmp.cleanOnBoot = true;
-
-  # 工作站开发模式：符号链接 + git clone
-  programs.developMode = lib.mkForce true;
 
   # nix-ld：允许运行非 Nix 预编译二进制（如 Chrome、Steam）
   programs.nix-ld.enable = true;

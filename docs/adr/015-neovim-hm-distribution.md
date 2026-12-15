@@ -29,8 +29,8 @@ modules/presets/{workstation,server,portable,qemu}.nix
 
 | developMode | 行为 | 适用 host |
 |-------------|------|-----------|
-| `true` | `~/.config/nvim` symlink 到本地目录；安装 lua-language-server | workstation |
-| `false` | `~/.config/nvim` 指向 store 中的 flake input；activation script 自动 `Lazy! sync` | server, portable, qemu |
+| `true` | `~/.config/nvim` symlink 到本地目录；安装 lua-language-server | orbit（workstations 域） |
+| `false` | `~/.config/nvim` 指向 store 中的 flake input；activation script 自动 `Lazy! sync` | 其它 host（team-alice / team-bob, server, portable, qemu） |
 
 ##### 不使用 HM programs.neovim 模块
 
