@@ -134,6 +134,27 @@
         "url": "https://github.com/orbsh/nvim-lua"
       }
     },
+    "my-skiff-config": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797320947,
+        "narHash": "sha256-Ru4tN8sxfI9bhtsGMKfdQPt1bKYfRNzzdZQOugAK0Qs=",
+        "ref": "refs/heads/main",
+        "rev": "82da65be82d881301c10eb956f0bf7d43ede1429",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/orbsh/skiff"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/orbsh/skiff"
+      }
+    },
     "nix-vm-test": {
       "inputs": {
         "nixpkgs": [
@@ -268,6 +289,7 @@
         "my-emacs-config": "my-emacs-config",
         "my-nushell-config": "my-nushell-config",
         "my-nvim-config": "my-nvim-config",
+        "my-skiff-config": "my-skiff-config",
         "nix2container": "nix2container",
         "nixos-anywhere": "nixos-anywhere",
         "nixpkgs": "nixpkgs",

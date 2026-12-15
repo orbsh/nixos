@@ -1,31 +1,30 @@
 # skiff: 自持渲染器的浏览器（CEF）
 # https://github.com/orbsh/skiff
 #
-# 部署形态：优先用仓库的 nix 预编译包（`nix build .#skiff` 产出的 `result/bin/skiffd`，
-# 已是 release 二进制 + CEF 分发包 + 运行库 wrapper），没有 result 时回退到仓内
-# `target/release/skiffd`（release 构建；不再使用 debug 产物）。配置留在 ~/.config/skiff
-#（用户的 config.kdl / local.kdl，不链仓库）。
+# 两种形态由 programs.developMode 决定：
+#   · 开发模式：二进制用本地仓的构建产物（先找 `nix build .#skiff` 的 result/bin/skiffd，
+#     再回退 cargo 的 target/release/skiffd；debug 产物永不启动），CEF 运行库环境由仓内
+#     devShell 算一次缓存到 ~/.cache/skiff/env；
+#   · 发布模式：直接用 flake input 的 nix 包（预编译 skiffd + CEF 分发包，wrapper 自带
+#     CEF_PATH / LD_LIBRARY_PATH），不依赖本地仓。
 #
-# skiff 直接链接 libcef.so。包内 wrapper 自己设置 CEF_PATH 与 LD_LIBRARY_PATH；本地
-# release 回退仍依赖 skiff 仓 devShell 的运行库环境（`~/.cache/skiff/env`）。
+# 配置不在这边管：仓里的 config.kdl 只是默认配置，实际配置存在数据库（store）里。
 {
   config,
   pkgs,
   lib,
   user,
+  skiffPackage,
+  skiffLocalPath,
   ...
 }: let
   developMode = config.programs.developMode;
-  localPath = "/home/${user}/world/skiff";
+  localPath = skiffLocalPath;
 
-  buildHint =
-    if developMode
-    then "nix build .#skiff (or cargo build -p skiffd --features window --release) in ${localPath}"
-    else "skiff binaries are not packaged in the store snapshot (desktop workstations run developMode)";
+  buildHint = "nix build .#skiff (or cargo build -p skiffd --features window --release) in ${localPath}";
 
-  # 产物在仓库自己的 target/ 与 result/ 下，**不走** ~/.config/skiff：那是 skiff 的配置目录
-  # （config.kdl/local.kdl 住在里面），把它链去仓库会把用户配置盖掉。
-  # 只认 release：nix 预编译包（result）优先，其次本地 release；debug 永远不会被启动。
+  # 只认 release：nix 预编译包（result）优先，其次本地 cargo 的 target/release；
+  # debug 产物（缺 window feature）永远不会被启动。
   resolveBin = ''
     BIN=""
     for cand in "${localPath}/result/bin/skiffd" "${localPath}/target/release/skiffd"; do
@@ -58,14 +57,25 @@
     fi
   '';
 
+  # 两种形态的起头：开发模式解析本地 release 构建并 source devShell 缓存；
+  # 发布模式直接用 store 包里的 skiffd（wrapper 已带 CEF_PATH / LD_LIBRARY_PATH）。
+  binSetup =
+    if developMode
+    then ''
+      ${resolveBin}
+      env="''${XDG_CACHE_HOME:-$HOME/.cache}/skiff/env"
+      [ -r "$env" ] || ${envTick}
+      . "$env"
+    ''
+    else ''
+      BIN=${skiffPackage}/bin/skiffd
+    '';
+
   # 启动器：不带参数 = 把浏览器拉到眼前（已经开着就 focus，没开才新建）；带参数原样透传给
   # skiffd，所以 `skiff <url>` 开那一页、`skiff save <url>` 保存链接（save 不初始化 CEF，
   # 它只是同一支二进制里的另一个子命令）。
   skiff = pkgs.writeShellScriptBin "skiff" ''
-    ${resolveBin}
-    env="''${XDG_CACHE_HOME:-$HOME/.cache}/skiff/env"
-    [ -r "$env" ] || ${envTick}
-    . "$env"
+    ${binSetup}
     # 直连 TLS 在本机被重置，chromium 不读 http_proxy：代理只能这样给。
     export SKIFF_PROXY="''${SKIFF_PROXY:-http://127.0.0.1:7890}"
     # CEF 的窗口句柄是 X11 Window（niri 的 xwayland-satellite 在 :0）。
@@ -153,7 +163,7 @@
   '';
   # URL handler：别的应用里点了个链接，就把它**收进列表**，不弹窗。
   # 一行 closed page + 后台取标题图片；保存动作 detach 到后台立即返回——点链接的应用
-  # 不该等一次 nix develop 求值 + 一次离屏渲染。落盘走 skiffd save（ADR-0010）。
+  # 不该等一次启动准备（开发模式要算 devShell 环境）+ 一次离屏渲染。落盘走 skiffd save（ADR-0010）。
   skiffUrl = pkgs.writeShellScriptBin "skiff-url" ''
     [ "$#" -ge 1 ] || exit 2
     log="''${XDG_STATE_HOME:-$HOME/.local/state}/skiff/url.log"
@@ -166,12 +176,15 @@ in {
   config.home-manager.users.${user} = {
     imports = [
       ({config, lib, ...}: {
-        home.packages = [skiff skiffUrl];
+        home.packages = [skiff skiffUrl] ++ (if developMode then [] else [skiffPackage]);
 
-        # 每次 switch 重算一次运行环境：仓里的 devShell 变了，缓存跟着变，不用手动清。
-        home.activation.skiff-env = lib.hm.dag.entryAfter ["writeBoundary"] ''
-          run ${envTick} || true
-        '';
+        # 开发模式：每次 switch 重算一次运行环境（仓里的 devShell 变了，缓存跟着变）。
+        # 发布模式的 skiffd 由 store 包自带环境，不需要这一步。
+        home.activation.skiff-env = lib.hm.dag.entryAfter ["writeBoundary"] (
+          if developMode then ''
+            run ${envTick} || true
+          '' else ""
+        );
 
         # 不叫 skiff.desktop 而叫 skiff-url.desktop：它不是应用，是一个动词。
         # NoDisplay：启动器里不出现，只做 http(s) 的协议处理器。
@@ -186,8 +199,7 @@ in {
           Terminal=false
           StartupNotify=false
         '';
-        # ~/.config/skiff 不动：里面是用户自己的 config.kdl / local.kdl，
-        # 仓库只提供二进制（${localPath}/target），配置归配置文件。
+        # 配置不在 nixos 侧部署：仓内 config.kdl 只是默认配置，实际配置存在数据库里。
       })
     ];
   };
