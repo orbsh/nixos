@@ -76,7 +76,32 @@
     # 于是 `Mod+grave` 看起来完全没反应。所以开窗之前先确认守护进程在，不在就这里起它。
     # 只有开窗的路径会起守护进程：`skiff save` 是离线动词，不该为了存一个链接拉起浏览器后端。
     ensureDaemon() {
-      if "$BIN" call '{"verb":"status"}' >/dev/null 2>&1; then return 0; fi
+      # 守护进程是 long-lived 的：换了 release 包之后，旧 daemon（debug 或上一版 release）会继续占着
+      # socket，新 daemon 永远起不来——而 daemon 侧的行为（配置 reload/push、delta）正是新代码。
+      # 所以连上了还不够，要确认对面就是同一个可执行文件；不是就让它退场，再起新的。
+      expected="$("$BIN" exe 2>/dev/null || true)"
+      status="$("$BIN" call '{"verb":"status"}' 2>/dev/null || true)"
+      if [ -n "$status" ]; then
+        pid="$(printf '%s' "$status" | ${pkgs.jq}/bin/jq -r '.pid // empty' 2>/dev/null)"
+        exe="$(printf '%s' "$status" | ${pkgs.jq}/bin/jq -r '.exe // empty' 2>/dev/null)"
+        if [ -n "$expected" ] && [ -n "$pid" ] && [ "$exe" = "$expected" ]; then return 0; fi
+        # 旧 daemon（无 pid/exe 字段）只能按 socket 属主找；ss 在 iproute2 里。
+        if [ -z "$pid" ]; then
+          pid="$(${pkgs.iproute2}/bin/ss -xlpn 2>/dev/null \
+            | ${pkgs.gnugrep}/bin/grep -F 'skiffd.sock' \
+            | ${pkgs.gnused}/bin/sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' \
+            | ${pkgs.coreutils}/bin/head -n 1)"
+        fi
+        if [ -n "$pid" ]; then
+          kill -TERM "$pid" 2>/dev/null || true
+          i=0
+          while [ "$i" -lt 50 ]; do
+            "$BIN" call '{"verb":"status"}' >/dev/null 2>&1 || break
+            ${pkgs.coreutils}/bin/sleep 0.1
+            i=$((i + 1))
+          done
+        fi
+      fi
       log="''${XDG_STATE_HOME:-$HOME/.local/state}/skiff/daemon.log"
       ${pkgs.coreutils}/bin/mkdir -p "$(dirname "$log")"
       # setsid：守护进程不属于这一次启动——关掉窗口不该把它带走，下一个窗口还要连它。
