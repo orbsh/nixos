@@ -1,14 +1,13 @@
 # skiff: 自持渲染器的浏览器（CEF）
 # https://github.com/orbsh/skiff
 #
-# 部署形态：二进制是仓内 cargo 产物（release 优先、debug 回退），配置留在
-# ~/.config/skiff（用户的 config.kdl / local.kdl，不链仓库）。
+# 部署形态：优先用仓库的 nix 预编译包（`nix build .#skiff` 产出的 `result/bin/skiffd`，
+# 已是 release 二进制 + CEF 分发包 + 运行库 wrapper），没有 result 时回退到仓内
+# `target/release/skiffd`（release 构建；不再使用 debug 产物）。配置留在 ~/.config/skiff
+#（用户的 config.kdl / local.kdl，不链仓库）。
 #
-# skiff 直接链接 libcef.so，运行时要有 CEF 分发包在
-# LD_LIBRARY_PATH 上。那套环境是 skiff 仓的 devShell 提供的（flake.nix 里按本机
-# nixpkgs 钉好的 glib/gtk3/NSS/X11/ALSA/gbm/libglvnd），所以启动器走 `nix develop`
-# 取环境再 exec——环境只在这一处定义，不在这里抄一份库清单（抄了就会和 flake 漂移）。
-# 代价是一次性 ~1s 的 shell 求值；浏览器不是按毫秒计的操作。
+# skiff 直接链接 libcef.so。包内 wrapper 自己设置 CEF_PATH 与 LD_LIBRARY_PATH；本地
+# release 回退仍依赖 skiff 仓 devShell 的运行库环境（`~/.cache/skiff/env`）。
 {
   config,
   pkgs,
@@ -21,18 +20,18 @@
 
   buildHint =
     if developMode
-    then "cargo build --release in ${localPath}"
+    then "nix build .#skiff (or cargo build -p skiffd --features window --release) in ${localPath}"
     else "skiff binaries are not packaged in the store snapshot (desktop workstations run developMode)";
 
-  # 产物在仓库自己的 target/ 下，**不走** ~/.config/skiff：那是 skiff 的配置目录
+  # 产物在仓库自己的 target/ 与 result/ 下，**不走** ~/.config/skiff：那是 skiff 的配置目录
   # （config.kdl/local.kdl 住在里面），把它链去仓库会把用户配置盖掉。
+  # 只认 release：nix 预编译包（result）优先，其次本地 release；debug 永远不会被启动。
   resolveBin = ''
     BIN=""
-    for profile in release debug; do
-      cand="${localPath}/target/$profile/skiffd"
+    for cand in "${localPath}/result/bin/skiffd" "${localPath}/target/release/skiffd"; do
       if [ -x "$cand" ]; then BIN="$cand"; break; fi
     done
-    [ -n "$BIN" ] || { echo "skiffd: no binary — ${buildHint}" >&2; exit 1; }
+    [ -n "$BIN" ] || { echo "skiffd: no release binary — ${buildHint}" >&2; exit 1; }
   '';
 
   # 运行环境只算一次，落成 ~/.cache/skiff/env，启动器 source 它。
@@ -104,7 +103,7 @@
     probe="$("$BIN" window --help 2>&1 || true)"
     case "$probe" in
       *"unrecognized subcommand"*)
-        echo "skiff: $BIN was built without --features window (a cargo test run does this); rebuild it: cargo build -p skiffd --features window" >&2
+        echo "skiff: $BIN was built without --features window; rebuild it: cargo build -p skiffd --features window --release, or nix build .#skiff" >&2
         exit 1
         ;;
     esac
