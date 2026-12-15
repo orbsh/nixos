@@ -23,11 +23,11 @@
 
   buildHint = "nix build .#skiff (or cargo build -p skiffd --features window --release) in ${localPath}";
 
-  # 只认 release：nix 预编译包（result）优先，其次本地 cargo 的 target/release；
-  # debug 产物（缺 window feature）永远不会被启动。
+  # 只认 release；开发模式先本地 cargo 的 target/release（源码改了 rebuild 就该立刻生效），
+  # 没 build 过才回退 nix build 的 result/bin/skiffd。debug 产物（缺 window feature）永不启动。
   resolveBin = ''
     BIN=""
-    for cand in "${localPath}/result/bin/skiffd" "${localPath}/target/release/skiffd"; do
+    for cand in "${localPath}/target/release/skiffd" "${localPath}/result/bin/skiffd"; do
       if [ -x "$cand" ]; then BIN="$cand"; break; fi
     done
     [ -n "$BIN" ] || { echo "skiffd: no release binary — ${buildHint}" >&2; exit 1; }
@@ -80,6 +80,11 @@
     export SKIFF_PROXY="''${SKIFF_PROXY:-http://127.0.0.1:7890}"
     # CEF 的窗口句柄是 X11 Window（niri 的 xwayland-satellite 在 :0）。
     export DISPLAY="''${DISPLAY:-:0}"
+    # CEF 按 XDG_SESSION_TYPE 选 Ozone 后端：agent/普通 shell 常常没有这个变量，于是掉到 X11，
+    # 钉死的 force-device-scale-factor=1 生效（dpr 1.0，页面比 niri spawn 的 Wayland 窗口小一圈）。
+    if [ -n "''${WAYLAND_DISPLAY:-}" ]; then
+      export XDG_SESSION_TYPE="''${XDG_SESSION_TYPE:-wayland}"
+    fi
     export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
     # 存储只有一个写者：守护进程（ADR-0002）。窗口不再自己 open store，而是经 socket 找守护进程；
     # 两个进程同开一个 fjall 会死在 `FjallError: Locked`，而一个丢了窗口的孤儿进程会一直攥着锁，
