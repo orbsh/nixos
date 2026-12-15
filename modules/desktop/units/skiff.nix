@@ -72,21 +72,59 @@
     # CEF 的窗口句柄是 X11 Window（niri 的 xwayland-satellite 在 :0）。
     export DISPLAY="''${DISPLAY:-:0}"
     export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    # 存储只有一个写者：守护进程（ADR-0002）。窗口不再自己 open store，而是经 socket 找守护进程；
+    # 两个进程同开一个 fjall 会死在 `FjallError: Locked`，而一个丢了窗口的孤儿进程会一直攥着锁，
+    # 于是 `Mod+grave` 看起来完全没反应。所以开窗之前先确认守护进程在，不在就这里起它。
+    # 只有开窗的路径会起守护进程：`skiff save` 是离线动词，不该为了存一个链接拉起浏览器后端。
+    ensureDaemon() {
+      if "$BIN" call '{"verb":"status"}' >/dev/null 2>&1; then return 0; fi
+      log="''${XDG_STATE_HOME:-$HOME/.local/state}/skiff/daemon.log"
+      ${pkgs.coreutils}/bin/mkdir -p "$(dirname "$log")"
+      # setsid：守护进程不属于这一次启动——关掉窗口不该把它带走，下一个窗口还要连它。
+      setsid "$BIN" run >>"$log" 2>&1 &
+      # 等的是"能答一个 verb"，不是"有 socket 文件"：绑定了 socket 但还没开 store 的进程不算就绪。
+      i=0
+      while [ "$i" -lt 100 ]; do
+        "$BIN" call '{"verb":"status"}' >/dev/null 2>&1 && return 0
+        ${pkgs.coreutils}/bin/sleep 0.05
+        i=$((i + 1))
+      done
+      # 起不来也不在这里补救：窗口自己会喊（`no daemon is listening on …`，非零退出），
+      # 这里只指路到日志。
+      echo "skiff: the daemon did not come up on $XDG_RUNTIME_DIR/skiffd.sock; see $log" >&2
+      return 1
+    }
     # 已经开着就把它拉到眼前，别再开一个：CEF 的窗口在 X11 上没有 WM_CLASS，niri 那边
     # app_id 为空、pid 又是 xwayland-satellite，唯一两边都能认的把手是标题——skiff 自己把
     # 标题写成 "skiff — <页面标题>"（app::window_title）。只在无参数时走这条路：带 URL 是
     # "开这一页"，不该被一个已存在的窗口吞掉。
+    # A cargo test run rebuilds target/debug/skiffd **without** the window feature (default = []),
+    # quietly turning the browser into a store-only binary: `skiffd window` then answers "unrecognized
+    # subcommand" and Mod+grave opens nothing at all. Fail loudly instead of doing nothing.
+    probe="$("$BIN" window --help 2>&1 || true)"
+    case "$probe" in
+      *"unrecognized subcommand"*)
+        echo "skiff: $BIN was built without --features window (a cargo test run does this); rebuild it: cargo build -p skiffd --features window" >&2
+        exit 1
+        ;;
+    esac
+
     if [ "$#" -eq 0 ]; then
       id="$(${pkgs.niri}/bin/niri msg --json windows 2>/dev/null \
         | ${pkgs.jq}/bin/jq -r '[.[] | select(.title | startswith("skiff"))][0].id // empty' 2>/dev/null)"
       if [ -n "$id" ]; then
         ${pkgs.niri}/bin/niri msg action focus-window --id "$id" >/dev/null 2>&1 && exit 0
+        # 窗口列在 niri 里却 focus 不到，说明那个进程已经不可用了；继续走到下面重新开。
       fi
+      ensureDaemon || true
       exec "$BIN" window
     fi
     case "$1" in
-      window|collect|md|save|check|run|cef) exec "$BIN" "$@" ;;
-      *) exec "$BIN" window "$@" ;;
+      window|collect|md|save|check|run|cef|call) exec "$BIN" "$@" ;;
+      *)
+        ensureDaemon || true
+        exec "$BIN" window "$@"
+        ;;
     esac
   '';
   # URL handler：别的应用里点了个链接，就把它**收进列表**，不弹窗。
