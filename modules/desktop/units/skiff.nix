@@ -59,8 +59,8 @@
     fi
   '';
 
-  # 启动器：一个窗口（默认 about:blank）。参数原样透传给 skiffd，所以
-  # `skiff <url>` 直接开那一页，`skiff save <url>` 也能用（save 不初始化 CEF，
+  # 启动器：不带参数 = 把浏览器拉到眼前（已经开着就 focus，没开才新建）；带参数原样透传给
+  # skiffd，所以 `skiff <url>` 开那一页、`skiff save <url>` 保存链接（save 不初始化 CEF，
   # 它只是同一支二进制里的另一个子命令）。
   skiff = pkgs.writeShellScriptBin "skiff" ''
     ${resolveBin}
@@ -72,7 +72,16 @@
     # CEF 的窗口句柄是 X11 Window（niri 的 xwayland-satellite 在 :0）。
     export DISPLAY="''${DISPLAY:-:0}"
     export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    # 已经开着就把它拉到眼前，别再开一个：CEF 的窗口在 X11 上没有 WM_CLASS，niri 那边
+    # app_id 为空、pid 又是 xwayland-satellite，唯一两边都能认的把手是标题——skiff 自己把
+    # 标题写成 "skiff — <页面标题>"（app::window_title）。只在无参数时走这条路：带 URL 是
+    # "开这一页"，不该被一个已存在的窗口吞掉。
     if [ "$#" -eq 0 ]; then
+      id="$(${pkgs.niri}/bin/niri msg --json windows 2>/dev/null \
+        | ${pkgs.jq}/bin/jq -r '[.[] | select(.title | startswith("skiff"))][0].id // empty' 2>/dev/null)"
+      if [ -n "$id" ]; then
+        ${pkgs.niri}/bin/niri msg action focus-window --id "$id" >/dev/null 2>&1 && exit 0
+      fi
       exec "$BIN" window
     fi
     case "$1" in
