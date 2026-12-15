@@ -1,0 +1,8 @@
+# fcitx5-rime 的应用级选项（librime 配置 "fcitx5" 的补丁）。
+# gloss 浮窗的终端是 alacritty --class=gloss：Wayland app_id=gloss，fcitx5 看到的
+# program 名也是 gloss。开窗即英文（ascii_mode），nvim / nu 都跑在这扇窗里。
+# rime 会话按程序各一份（rime.conf 的 InputState=Program），app_options 只在会话
+# 创建时套用一次：窗全关、会话销毁后，下次打开仍回到英文；窗内按 Shift 仍可临时切中文。
+patch:
+  "app_options/gloss":
+    ascii_mode: true

@@ -21,6 +21,8 @@ in {
       home-manager.users.${user} = {
         # default.yaml：基础全局配置（无 schema_list，见 assets 注释）
         xdg.dataFile."fcitx5/rime/default.yaml".source = ../assets/rime/default.yaml;
+        # fcitx5 配置补丁：应用级初始态（gloss 浮窗终端开窗即英文）
+        xdg.dataFile."fcitx5/rime/fcitx5.custom.yaml".source = ../assets/rime/fcitx5.custom.yaml;
         # rime.lua：公共 lua 脚本
         xdg.dataFile."fcitx5/rime/rime.lua".source = ../assets/rime/rime.lua;
 

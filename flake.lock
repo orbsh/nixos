@@ -7,10 +7,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1796912355,
-        "narHash": "sha256-wqU68YYaaIq4x24qBe3IrlnOwxrB5DPYrHY2gbDIcWs=",
+        "lastModified": 1797255597,
+        "narHash": "sha256-JmALrym7jFLg1smW4prFfy1QQRjbe61HKHvqlVOuNlk=",
         "ref": "refs/heads/master",
-        "rev": "e1bafa5eb173b5449fd61e5cb39ec175418fb15e",
+        "rev": "6a4d8dfe4ae5803b9a16c7312cd37376afe2cdcb",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/nix-community/disko"
@@ -72,10 +72,10 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1797176651,
-        "narHash": "sha256-q/6AJlYS6m9dEE7yYH7WEVzovKjPR+Q96r6aK2YNcuM=",
+        "lastModified": 1797271583,
+        "narHash": "sha256-IfLOCwCogcuI7mgp1fqW171VlRI+Y9ckVpHV7dWqwVY=",
         "ref": "refs/heads/master",
-        "rev": "26b70f4cf347a5e2fc9adbb5dac0ae59f7c9d261",
+        "rev": "6165e94b2e8faab479af3a9c716529c233f7eaf3",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/moonbit-community/moonbit-overlay"
@@ -104,10 +104,10 @@
     },
     "my-mudra-config": {
       "locked": {
-        "lastModified": 1797177202,
-        "narHash": "sha256-s8/BQqPNBatc/X5t64dRrAnTIhH6ZsqBp2JdMDsm9G4=",
+        "lastModified": 1797213414,
+        "narHash": "sha256-ErK+qfJJzrsb6FA4Ho3o9y/EYeHP6Uq7DpkIJQCRSE4=",
         "ref": "refs/heads/main",
-        "rev": "c965b22dc9cabc69f6c47754046c9a14b2bb4c7c",
+        "rev": "922d41e569b9ded7c859e0d0d66a0cdade6b5bd1",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/orbsh/mudra"
@@ -298,11 +298,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797176844,
-        "narHash": "sha256-1UCh4V8vr2l/OrYeVgwVdDHORYG0XsY0PHi1rqJRqpg=",
+        "lastModified": 1797267994,
+        "narHash": "sha256-pE17kWMafXLEPPWqnKJI7JBbLxuxdnA8SSkUrhmpEcs=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "620b6d10bec8609fc1978eeab96076a56cbf8221",
+        "rev": "4740c1e9f7ac4f135d7944780e1e891f5605a9cd",
         "type": "github"
       },
       "original": {
@@ -319,11 +319,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796276933,
-        "narHash": "sha256-E2C564piKu5af5zZVZh2xQjz/eH45Dj8o8xRGfzT5L0=",
+        "lastModified": 1796678579,
+        "narHash": "sha256-2Q/NnIZQfZPvRPTXRUA0+3CCPJ8MvgqtYmSM3Q+wz0s=",
         "owner": "numtide",
         "repo": "treefmt-nix",
-        "rev": "6a8b297e5511e51b6da5b6c72de8ff85aba1dcaf",
+        "rev": "a6b1779a5e91ce6f4533c1dba3317c5f2d71510a",
         "type": "github"
       },
       "original": {

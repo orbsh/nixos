@@ -36,7 +36,7 @@
     useDynamicConfig = false; # 纯声明式：直接读 store 静态配置（不再允许 REST API 动改，避免动态文件挡住声明式服务）
     src = {
       url = "http://box.d/nixos/numa-linux-x86_64.tar.gz";
-      hash = "sha256-UuGRdfst3zjTucaIfD1CfR/J6JKFvgD8twa6/FAYcxk=";
+      hash = "sha256-5syxgo8lyF2/7f6Y/wmuCa6J3wSIW50pkGcjQb82jFA=";
     };
 
     # ── 本机 web 服务 → *.d 域名（numa 本地 DNS + 反向代理） ──
