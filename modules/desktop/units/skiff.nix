@@ -205,6 +205,27 @@ in {
           StartupNotify=false
         '';
         # 配置不在 nixos 侧部署：仓内 config.kdl 只是默认配置，实际配置存在数据库里。
+        #
+        # 守护进程看管：skiffd 是 store 与 verb socket 的唯一写者，由 systemd user 单元常驻；
+        # `skiff run` 走与窗口启动相同的 binSetup（开发模式本地 release、发布模式 store wrapper，
+        # 并带上 CEF 运行环境）。启动器的 ensureDaemon 仍保留为兜底：单元未启用或 socket 不存在时
+        # 仍可在开窗时按需拉起，守护进程已在则会直接复用。
+        systemd.user.services.skiffd = {
+          Unit = {
+            Description = "skiffd — skiff store and verb daemon";
+            PartOf = ["graphical-session.target"];
+            After = ["graphical-session.target"];
+          };
+          Service = {
+            Type = "exec";
+            ExecStart = "${skiff}/bin/skiff run";
+            Restart = "on-failure";
+            RestartSec = "5s";
+          };
+          Install = {
+            WantedBy = ["graphical-session.target"];
+          };
+        };
       })
     ];
   };
