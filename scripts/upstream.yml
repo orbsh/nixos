@@ -76,7 +76,7 @@ entries:
     tag: "v{v}"
     url: "https://github.com/cert-manager/cert-manager/releases/download/v{v}/cert-manager.yaml"
     hash: flat
-    current: "1.21.3"
+    current: "1.22.0"
     site: modules/k8s/cert-manager.nix
     version-line: 'certManagerVersion = "v{v}"'   # 站点文件里的值是带 v 的 tag，别按纯版本号写模板
     hash-line: 'hash = "{h}"'
@@ -176,7 +176,7 @@ entries:
     dest: "~/pub/Assets/nixos"
     file: "jcode-linux-x86_64.tar.gz"    # 文件名不带版本（换版本时 bump 需 --force 覆盖）
     hash: flat
-    current: "1.9.0"
+    current: "1.10.0"
     site: modules/dev/units/jcode.nix
     hash-line: 'hash = "{h}"'
     version-line: 'version = "{v}"'

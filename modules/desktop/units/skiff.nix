@@ -134,9 +134,10 @@
       return 1
     }
     # 已经开着就把它拉到眼前，别再开一个：CEF 的窗口在 X11 上没有 WM_CLASS，niri 那边
-    # app_id 为空、pid 又是 xwayland-satellite，唯一两边都能认的把手是标题——skiff 自己把
-    # 标题写成 "skiff — <页面标题>"（app::window_title）。只在无参数时走这条路：带 URL 是
-    # "开这一页"，不该被一个已存在的窗口吞掉。
+    # app_id 为空、pid 又是 xwayland-satellite，唯一两边都能认的把手是标题——窗口实例号写在
+    # 标题里（ADR-0011）：main 是 "skiff — <页面标题>"（无页面时就是 "skiff"），
+    # sidecar N 是 "skiff N — <页面标题>"。优先抬 main，没有 main 才退到任一 skiff 窗口。
+    # 只在无参数时走这条路：带 URL 是 "开这一页"，不该被一个已存在的窗口吞掉。
     # A cargo test run rebuilds target/debug/skiffd **without** the window feature (default = []),
     # quietly turning the browser into a store-only binary: `skiffd window` then answers "unrecognized
     # subcommand" and Mod+grave opens nothing at all. Fail loudly instead of doing nothing.
@@ -150,7 +151,7 @@
 
     if [ "$#" -eq 0 ]; then
       id="$(${pkgs.niri}/bin/niri msg --json windows 2>/dev/null \
-        | ${pkgs.jq}/bin/jq -r '[.[] | select(.title | startswith("skiff"))][0].id // empty' 2>/dev/null)"
+        | ${pkgs.jq}/bin/jq -r '([.[] | select(.title == "skiff" or (.title | startswith("skiff — ")))][0] // [.[] | select(.title | startswith("skiff"))][0]).id // empty' 2>/dev/null)"
       if [ -n "$id" ]; then
         ${pkgs.niri}/bin/niri msg action focus-window --id "$id" >/dev/null 2>&1 && exit 0
         # 窗口列在 niri 里却 focus 不到，说明那个进程已经不可用了；继续走到下面重新开。
