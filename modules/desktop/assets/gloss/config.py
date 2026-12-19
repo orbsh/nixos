@@ -43,7 +43,7 @@ DEFAULTS = {
     "shell-variable": "clip",
     "target": "clipboard",
     # (columns, max-lines)：宽度由列数决定（像素随字体），高度按内容行数向上取整。
-    "size": (92, 12, 40),
+    "size": (86, 12, 40),
     "position": None,
 }
 

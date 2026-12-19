@@ -13,7 +13,7 @@ in {
         # curl -sL -o jcode.tar.gz http://box.d/nixos/jcode-linux-x86_64.tar.gz
         # nix hash file --type sha256 --sri jcode.tar.gz
         url = "http://box.d/nixos/jcode-linux-x86_64.tar.gz";
-        hash = "sha256-mr2Pn9v+bGLPOLv7kT9lBdSGu/1nOInFaL8lj98S9/w=";
+        hash = "sha256-io4g5J+i5JQ41NEG3ZQ/P3kQZK0a00Q1UT5K25d/5GA=";
       };
       description = "jcode 预编译包来源（GitHub release，linux-x86_64）";
     };
@@ -25,7 +25,7 @@ in {
     environment.systemPackages = [
       (prebuilt.mkPrebuilt {
         pname = "jcode";
-        version = "1.10.0";
+        version = "1.11.0";
         src = cfg.src;
 
         nativeBuildInputs = [ pkgs.autoPatchelfHook ];

@@ -137,7 +137,7 @@ entries:
     dest: "~/pub/Assets/nixos"
     file: "rustfs-{v}-linux-x86_64-musl.zip"
     hash: flat
-    current: "1.0.7"
+    current: "1.1.0"
     site: modules/services/rustfs.nix
     url-line: 'url = "{u}"'
     hash-line: 'hash = "{h}"'
@@ -176,7 +176,7 @@ entries:
     dest: "~/pub/Assets/nixos"
     file: "jcode-linux-x86_64.tar.gz"    # 文件名不带版本（换版本时 bump 需 --force 覆盖）
     hash: flat
-    current: "1.10.0"
+    current: "1.11.0"
     site: modules/dev/units/jcode.nix
     hash-line: 'hash = "{h}"'
     version-line: 'version = "{v}"'

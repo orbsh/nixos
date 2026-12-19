@@ -67,7 +67,7 @@ target "clipboard"
 // 窗口尺寸：columns = 宽度（格）；高度按内容折行后的行数算，夹在 min/max 之间
 // （默认 12 行起步，短内容也不至于只剩条缝）。图片分支不用这套，窗口尺寸由编辑器按图算。
 size {
-    columns 92
+    columns 86
     min-lines 12
     max-lines 40
 }
