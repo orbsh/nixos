@@ -8,11 +8,11 @@
 }: let
   prebuilt = import ../../../libs/prebuilt.nix {inherit pkgs lib;};
 
-  version = "1.1.32";
+  version = "1.1.34";
 
   src = {
     url = "https://github.com/lexmount/moli/releases/download/v${version}/moli-x86_64-unknown-linux-gnu.tar.gz";
-    hash = "sha256-n5MnrZIUtoRuegOKdBH7yaNpE4iowXeucOFWd8GdVW4=";
+    hash = "sha256-ZGDfX0BfbZYQOysnlEBfg38SddQvILL3dIdLj6IMTws=";
   };
 
   # 官方 release 是 glibc 动态链接的 ELF（DT_NEEDED：libstdc++ / libfontconfig / libz），

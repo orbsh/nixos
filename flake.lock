@@ -7,10 +7,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1797487853,
-        "narHash": "sha256-VIwO+hqaTPucB9gInsZNw3VCpLr+irPc+nq6IVZhpAc=",
+        "lastModified": 1797949780,
+        "narHash": "sha256-XwF3dhY89Ztg4EbR8qpMmMKSh+DkQxdv7xvbB/QtM/w=",
         "ref": "refs/heads/master",
-        "rev": "a4a30114d91417e1cb2e211418eb8a952cbfd760",
+        "rev": "2e99380b326b8007a24c3ab27551a9de8c652e1c",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/nix-community/disko"
@@ -50,10 +50,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1797631142,
-        "narHash": "sha256-c9rrvbLgGgexQwot/5DPVymKy+qTZk0YuGo+g38OV9I=",
+        "lastModified": 1797947730,
+        "narHash": "sha256-k43TF/UcOVGea9bDjoanhevvhwjc2xe+JACCdN8cMys=",
         "ref": "refs/heads/master",
-        "rev": "6249d08823f93dc35cb6fdfaeab58acce9de216a",
+        "rev": "2bceff1495c3d01fd16f646361c7916b4c1a577c",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/nix-community/home-manager"
@@ -72,10 +72,10 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1797580482,
-        "narHash": "sha256-wD+SjKllwF5HkSyVtt7t/vs3V9ti9ymwxnkAmdtPRP8=",
+        "lastModified": 1797846677,
+        "narHash": "sha256-JQDySFIpeMaQvTJA+Yk1iWXG1OOtISjkIFmw4RRatTQ=",
         "ref": "refs/heads/master",
-        "rev": "49f1b17a1eefdccac85fcd0e68fc2d29eace75b3",
+        "rev": "c05c8924f9167fe7d0b26f7dab059ed63f191adc",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/moonbit-community/moonbit-overlay"
@@ -104,10 +104,10 @@
     },
     "my-nushell-config": {
       "locked": {
-        "lastModified": 1794472933,
-        "narHash": "sha256-DHtnS4SlKiFE3/2AVEmYJ0C0ZmYLXomM6/GF4U8lYo0=",
+        "lastModified": 1797830958,
+        "narHash": "sha256-qTELv10irPIUgojGY3x7eZQBUHU4bIqKA0pcCSy4miE=",
         "ref": "refs/heads/main",
-        "rev": "021bbf573c486b0b058d829c1628dec506cd9c0b",
+        "rev": "40d1cef3fe51a6e48d6fd6102c4b48a76f170c20",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/orbsh/nushell"
@@ -141,10 +141,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1797649746,
-        "narHash": "sha256-c9Ft6B83OJPBD46ReTrRdWYXRNvS76fOp500tqv42Hk=",
+        "lastModified": 1797927818,
+        "narHash": "sha256-I48Z5BHMopzQG/SJAN+6jUCqA2G/NY6vwEYU2C4pHeo=",
         "ref": "refs/heads/main",
-        "rev": "65f6782ffe2aab98325082aaec60cfbe417fffd8",
+        "rev": "52020af537db4b76346f2961f01c7a43009b7d85",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/orbsh/skiff"
@@ -303,11 +303,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797580610,
-        "narHash": "sha256-yTvztENzFoHl44aZNdsOdNxVQ5RQfOhcO7C7+hGAviA=",
+        "lastModified": 1797928851,
+        "narHash": "sha256-pXkQXqGyuZ4H110nYi+pavdaaCNVsfbCxShLK3Ay378=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "7fa794cf6ea35b7d64455be9972fdd967d5748d5",
+        "rev": "89ad41d86bb5421d52198948dcbaf30279c071cc",
         "type": "github"
       },
       "original": {

@@ -21,11 +21,8 @@ let
   # 本地 .html 与 mailto 仍归 browser。
   urlHandler = "skiff-url.desktop";
 
-  # 电子书阅读器
-  ebookReader = "com.github.johnfactotum.Foliate.desktop";
-
-  # PDF 阅读器
-  pdfReader = "com.github.johnfactotum.Foliate.desktop";
+  # 文档阅读器（PDF / EPUB / Markdown），desktop 项由 desktop/units/skiff.nix 装
+  docReader = "skiff.desktop";
 
   # 办公软件
   libreOfficeWriter = "libreoffice-writer.desktop";
@@ -57,7 +54,7 @@ in
       enable = true;
       defaultApplications = {
         # PDF 文档
-        "application/pdf"       = pdfReader;
+        "application/pdf"       = docReader;
 
         # 目录
         "inode/directory"       = "org.kde.dolphin.desktop";
@@ -92,8 +89,8 @@ in
         # 文档和网页
         "text/html"             = browser;
         "text/plain"            = textEditor;
-        "text/markdown"         = textEditor;
-        "application/epub+zip"  = ebookReader;
+        "text/markdown"         = docReader;
+        "application/epub+zip"  = docReader;
         "application/vnd.oasis.opendocument.text" = libreOfficeWriter;
         "application/vnd.oasis.opendocument.spreadsheet" = libreOfficeCalc;
         "application/vnd.oasis.opendocument.presentation" = libreOfficeImpress;

@@ -6,9 +6,9 @@ let
   # 原始定义：官方 musl 二进制的固定钉。
   # 下面 version / url / hash 三行由 scripts/upstream.yml 的 nushell 条目自动改写（host 可覆盖）。
   pinned = {
-    version = "0.117.0";
-    url = "http://box.d/k8s/nu-0.117.0-x86_64-unknown-linux-musl.tar.gz";
-    hash = "sha256-K4CHhtRK9BFwop+LmhW1ETu26l3akiEJjsqTL4oUmSQ=";
+    version = "0.118.0";
+    url = "http://box.d/k8s/nu-0.118.0-x86_64-unknown-linux-musl.tar.gz";
+    hash = "sha256-4JLF5s6ZQBhQsSzH6Of/ZCxfl22xMTDioq3X5PK4e1Y=";
   };
 in {
   options.nushell.musl = prebuilt.mkPinOptions {

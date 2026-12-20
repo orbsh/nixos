@@ -1,9 +1,9 @@
 { ... }: {
   nushell.musl = {
-    version = "0.117.0";
+    version = "0.118.0";
     src = {
-      url = "http://box.d/k8s/nu-0.117.0-x86_64-unknown-linux-musl.tar.gz";
-      hash = "sha256-K4CHhtRK9BFwop+LmhW1ETu26l3akiEJjsqTL4oUmSQ=";
+      url = "http://box.d/k8s/nu-0.118.0-x86_64-unknown-linux-musl.tar.gz";
+      hash = "sha256-4JLF5s6ZQBhQsSzH6Of/ZCxfl22xMTDioq3X5PK4e1Y=";
     };
   };
 }

@@ -205,6 +205,20 @@ in {
           Terminal=false
           StartupNotify=false
         '';
+        # 文件打开器：pdf/epub/md 的默认打开方式是 skiff。双击文件把地址交给 `skiff`，
+        # `/window_open` 按文档路由（pdf/epub 进 reader，md 当普通页加载）。与 skiff-url 分开：
+        # 那个是「收进列表不弹窗」的动词，这个是开窗看文件的应用。
+        xdg.dataFile."applications/skiff.desktop".text = ''
+          [Desktop Entry]
+          Type=Application
+          Name=skiff
+          Comment=open a document in skiff
+          Exec=${skiff}/bin/skiff %u
+          MimeType=application/pdf;application/epub+zip;text/markdown;
+          NoDisplay=true
+          Terminal=false
+          StartupNotify=false
+        '';
         # 配置不在 nixos 侧部署：仓内 config.kdl 只是默认配置，实际配置存在数据库里。
         #
         # 守护进程看管：skiffd 是 store 与 verb socket 的唯一写者，由 systemd user 单元常驻；
