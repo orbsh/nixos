@@ -285,8 +285,9 @@ def reflected(position, size, screen, axis):
 def jump(cfg, window):
     """已聚焦时再按激活键：对称跳跃换位避开遮挡。
 
-    两条中线交替跨（先跨哪条看配置，之后按 vertical/horizontal 轮）；落在某条中线上
-    那次跳过它，两条都在轴上（正中心）就不动。
+    镜像结果不变（窗口中心正好在该中线上）时跳过这条中线，少做一次无用移动；
+    两条都穿过窗口中心（屏幕正中心）照常跳，只是不动。判据只看镜像结果，窗口多大、
+    是否跨过中线都不影响。
     """
     position = niri.view_position(window)
     size = niri.tile_size(window)
@@ -299,8 +300,6 @@ def jump(cfg, window):
     if target == position:
         axis = other_centerline(axis)
         target = reflected(position, size, screen, axis)
-    if target == position:
-        return 0
     landed = niri.place(window["id"], None, None, target)
     config.write_state(landed or target, (window["id"], window.get("app_id") or ""),
                        other_centerline(axis))
