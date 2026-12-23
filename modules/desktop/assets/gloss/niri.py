@@ -34,6 +34,14 @@ def windows():
     return json.loads(_msg("--json", "windows"))
 
 
+def workspaces():
+    return json.loads(_msg("--json", "workspaces"))
+
+
+def outputs():
+    return json.loads(_msg("--json", "outputs"))
+
+
 def action(name, *args):
     _msg("action", name, *args)
 
@@ -109,6 +117,26 @@ def view_position(window):
     if not spot:
         return None
     return (int(round(spot[0])), int(round(spot[1])))
+
+
+def tile_size(window):
+    """窗口 tile 的逻辑尺寸（浮窗就是窗口尺寸），取不到返回 None。"""
+    size = window.get("layout", {}).get("tile_size")
+    if not size:
+        return None
+    return (int(round(size[0])), int(round(size[1])))
+
+
+def screen_size(window):
+    """窗口所在屏幕的逻辑尺寸；工作区／输出查不到返回 None。"""
+    workspace = next((w for w in workspaces() if w.get("id") == window.get("workspace_id")), None)
+    if workspace is None:
+        return None
+    output = outputs().get(workspace.get("output"))
+    logical = output.get("logical") if output else None
+    if not logical:
+        return None
+    return (int(round(logical["width"])), int(round(logical["height"])))
 
 
 def _observe(window_id):

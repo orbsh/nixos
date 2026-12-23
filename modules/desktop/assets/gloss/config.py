@@ -1,7 +1,8 @@
 """gloss 的配置与运行态。
 
 配置：~/.config/gloss/config.kdl（本仓生成，硬件无关的那部分只有用户自己会改）
-运行态：$XDG_STATE_HOME/gloss/state.kdl（上次窗口位置 + 当前窗口 id，自动生成）
+运行态：$XDG_STATE_HOME/gloss/state.kdl（上次窗口位置 + 当前窗口 id + 下次换位跨哪条
+中线，自动生成）
 
 配置写错要立刻炸：一个被静默忽略的键，等于用户以为自己改了行为而其实没有。
 """
@@ -16,7 +17,7 @@ import kdl
 
 KNOWN_KEYS = ("app-id editor terminal source source-files source-types source-type "
               "image-types image-editor image-format image-resize shell shell-variable "
-              "target size position")
+              "target size position centerline")
 
 DEFAULTS = {
     "app-id": "gloss",
@@ -45,6 +46,8 @@ DEFAULTS = {
     # (columns, max-lines)：宽度由列数决定（像素随字体），高度按内容行数向上取整。
     "size": (86, 12, 40),
     "position": None,
+    # 已聚焦时再按快捷键换位，先跨哪条中线：vertical（左右对称）/ horizontal（上下对称）。
+    "centerline": "vertical",
 }
 
 
@@ -72,6 +75,7 @@ class Config:
     min_lines: int
     max_lines: int
     position: tuple | None
+    centerline: str
 
 
 def _string(node, path):
@@ -106,7 +110,7 @@ def _read(values, doc, path):
         if node.name in ("app-id", "editor", "terminal", "source", "source-files",
                          "source-types", "source-type", "image-types", "image-editor",
                          "image-format", "image-resize", "shell", "shell-variable",
-                         "target"):
+                         "target", "centerline"):
             values[node.name] = _string(node, path)
         elif node.name == "size":
             size = _fields(node, ("columns", "min-lines", "max-lines"), path)
@@ -149,6 +153,9 @@ def load(path=None):
         raise ConfigError(
             f"{config_path}: shell-variable 要是个合法变量名（字母/数字/下划线，不能带 `-`）"
         )
+    centerline = values["centerline"].strip().lower()
+    if centerline not in ("vertical", "horizontal"):
+        raise ConfigError(f"{config_path}: centerline 只能是 vertical 或 horizontal")
     return Config(
         app_id=app_id,
         editor=shlex.split(values["editor"]),
@@ -168,6 +175,7 @@ def load(path=None):
         min_lines=min_lines,
         max_lines=max_lines,
         position=values["position"],
+        centerline=centerline,
     )
 
 
@@ -188,7 +196,7 @@ def state_dir():
 
 
 def read_state():
-    """上次的现场：（窗口位置, (窗口 id, app_id)）。缺失/损坏一律当没有。
+    """上次的现场：（窗口位置, (窗口 id, app_id), 下次换位跨哪条中线）。缺失/损坏一律当没有。
 
     记窗口 id 是为了「再按一次快捷键聚焦那扇窗」——图片分支的窗口 app-id 是编辑器
     自己的（satty 不是 gloss），只按 app-id 认不出来。id 会被会话复用，所以连 app-id
@@ -197,11 +205,12 @@ def read_state():
     path = state_dir() / "state.kdl"
     position = None
     window = None
+    centerline = None
     if path.exists():
         try:
             doc = kdl.parse(path.read_text())
         except (kdl.errors.ParseError, OSError):
-            return None, None
+            return None, None, None
         for node in doc.nodes:
             if node.name == "position":
                 found = {c.name: c.args[0] for c in node.nodes if c.args}
@@ -209,11 +218,15 @@ def read_state():
                     position = (int(round(found["x"])), int(round(found["y"])))
             elif node.name == "window" and len(node.args) == 2:
                 window = (int(node.args[0]), str(node.args[1]))
-    return position, window
+            elif node.name == "centerline" and len(node.args) == 1:
+                axis = str(node.args[0])
+                if axis in ("vertical", "horizontal"):
+                    centerline = axis
+    return position, window, centerline
 
 
-def write_state(position=None, window=None):
-    """整份重写：要记的只有窗口位置和「哪扇窗是我开的」。"""
+def write_state(position=None, window=None, centerline=None):
+    """整份重写：要记的只有窗口位置、「哪扇窗是我开的」和下次换位跨哪条中线。"""
     lines = ["// gloss 运行态（自动生成，勿手改）"]
     if window is not None:
         lines.append(f"window {int(window[0])} {_kdl_string(window[1])}")
@@ -224,6 +237,8 @@ def write_state(position=None, window=None):
             f"    y {int(position[1])}",
             "}",
         ]
+    if centerline is not None:
+        lines.append(f"centerline {_kdl_string(centerline)}")
     target = state_dir() / "state.kdl"
     scratch = target.with_name("state.kdl.tmp")
     scratch.write_text("\n".join(lines) + "\n")
