@@ -76,8 +76,7 @@
   # 它只是同一支二进制里的另一个子命令）。
   skiff = pkgs.writeShellScriptBin "skiff" ''
     ${binSetup}
-    # 直连 TLS 在本机被重置，chromium 不读 http_proxy：代理只能这样给。
-    export SKIFF_PROXY="''${SKIFF_PROXY:-http://127.0.0.1:7890}"
+    # 代理是 store 设置（browserProxy），不再经环境变量传入；在 console setting 面设置。
     # CEF 的窗口句柄是 X11 Window（niri 的 xwayland-satellite 在 :0）。
     export DISPLAY="''${DISPLAY:-:0}"
     # CEF 按 XDG_SESSION_TYPE 选 Ozone 后端：agent/普通 shell 常常没有这个变量，于是掉到 X11，
@@ -236,6 +235,10 @@ in {
             ExecStart = "${skiff}/bin/skiff run";
             Restart = "on-failure";
             RestartSec = "5s";
+            # The store opens files per page and the window's session restore pushes past the
+            # systemd user default soft limit (1024) — the daemon died with EMFILE right after
+            # the window registered. The hard limit is 524288; give the soft limit real room.
+            LimitNOFILE = 65536;
           };
           Install = {
             WantedBy = ["graphical-session.target"];
