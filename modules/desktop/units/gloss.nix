@@ -37,6 +37,13 @@ in
     source = gloss;
   };
 
+  # satty 的文本批注：不配 family 时主字体是二进制里内嵌的 Roboto，默认 fallback 表为空，
+  # 中文经 IME 提交后没有字形可画（显示空白/方块）。补上 Noto Sans CJK 作后备，拉丁字母仍走 Roboto。
+  xdg.configFile."satty/config.toml".text = ''
+    [font]
+    fallback = ["Noto Sans CJK SC"]
+  '';
+
   # 也给终端一个 `gloss` 入口：调试/自己另绑快捷键都用得上，`gloss 图片.png` 也能直接开。
   home.packages = [
     (pkgs.writeShellScriptBin "gloss" ''
