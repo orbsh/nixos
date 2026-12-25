@@ -51,6 +51,10 @@
     services.ferron = {
       dataDir = "/home/${user}/pub/Assets";
     };
+
+    # 每天定时更新 flake inputs 并构建（只产出 result + 报告，不激活）
+    # flake 属性名由 builder 注入的 systemName 给出，不用手写
+    nix.autoBuild.enable = true;
   };
   # 成员 1：Alice
   "team-alice" = {

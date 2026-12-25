@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """跳转核心：niri 窗口，以及分发给各工具自己的内部跳转。
 
-核心只认 niri。`window:<id>` 由它直接 focus-window；其它形状的目标（herdr 的
-agent:/workspace:，将来的 zellij/tmux 会话……）全部交给
+核心只认 niri 和「用默认工具打开文件」。`window:<id>` 由它直接 focus-window；
+`open:<path>` 由它用 xdg-open 打开（报告、文档类通知的点击动作）；其它形状的
+目标（herdr 的 agent:/workspace:，将来的 zellij/tmux 会话……）全部交给
 ~/.config/notify-jump/providers/*.py，一个文件一个工具，按文件名顺序问，第一个
 命中即用：
 
@@ -18,6 +19,7 @@ agent:/workspace:，将来的 zellij/tmux 会话……）全部交给
 """
 import importlib.util
 import os
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -81,6 +83,19 @@ def focus(target):
         if not rest:
             return False
         lib.niri_action("focus-window", "--id", rest)
+        return True
+    if kind == "open":
+        # 用默认应用打开一个本地文件（如构建报告）：xdg-open 按 mimetypes 分派，
+        # 本机 text/markdown 归 skiff。异步起子进程，不卡 notify-jumpd 的主循环。
+        if not rest or not os.path.exists(rest):
+            return False
+        opener = lib.which("xdg-open") or "xdg-open"
+        try:
+            subprocess.Popen([opener, rest], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        except OSError:
+            return False
         return True
     for module in providers():
         try:

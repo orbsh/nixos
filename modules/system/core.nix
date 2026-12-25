@@ -14,6 +14,7 @@
     ./units/base.nix
     ./units/nix.nix
     ./units/gc.nix
+    ./units/nixos-auto-build.nix
     ./units/users.nix
     ./units/network.nix
     ./units/misc.nix

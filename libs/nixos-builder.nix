@@ -9,7 +9,7 @@ let
 
   # 剥离构建器专用字段，剩余的视为 NixOS 配置选项
   # 这些选项将被转换为一个匿名模块并注入模块栈，从而应用 networking.hostName 等配置
-  builderKeys = [ "nodeName" "domainName" "imports" "ip" "user" "cni0IP" "isK8sNode" "k8sRole" "runtime" "podCIDR" "masterIP" "hostname" "useDHCP" ];
+  builderKeys = [ "nodeName" "domainName" "systemName" "imports" "ip" "user" "cni0IP" "isK8sNode" "k8sRole" "runtime" "podCIDR" "masterIP" "hostname" "useDHCP" ];
   nodeConfigModule = lib.removeAttrs nodeAttrs builderKeys;
 
   # ── 基础模块栈 ───────────────────────────────────────
@@ -58,6 +58,7 @@ in
 nixpkgs.lib.nixosSystem {
   # 注入 K8s 专属模块参数（cni0IP 等）+ 节点级 user 覆盖
   specialArgs = commonArgs
+    // lib.optionalAttrs (builtins.hasAttr "systemName" nodeAttrs) { inherit (nodeAttrs) systemName; }
     // lib.optionalAttrs (builtins.hasAttr "cni0IP" nodeAttrs) { inherit (nodeAttrs) cni0IP; }
     // lib.optionalAttrs (builtins.hasAttr "user" nodeAttrs) { user = nodeAttrs.user; };
   modules = finalModules;

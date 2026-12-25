@@ -139,7 +139,7 @@
             mergedConfig = nodeConfig // {
               imports = (nodeConfig.imports or []) ++ domainImports;
             };
-        in nixpkgs.lib.nameValuePair systemName (mkNode ({ inherit nodeName domainName; } // mergedConfig))
+        in nixpkgs.lib.nameValuePair systemName (mkNode ({ inherit nodeName domainName systemName; } // mergedConfig))
       ) nodes;
 
   in {

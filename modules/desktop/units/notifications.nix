@@ -9,7 +9,7 @@
 #
 # 三方分工：notify-send 包装只补动作和 hint（发完即退）；notifyd.py 监听总线上的
 # ActionInvoked 决定点了跳哪；jump.py 执行窗口级跳转并分发 provider。
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 let
   # PATH 上的 `notify-send`：补 default 动作 + x-jump-target hint；调用方自带
   # -A、或解析不到目标时完全透传。
@@ -43,4 +43,14 @@ in {
     };
     Install.WantedBy = [ "default.target" ];
   };
+
+  # jump.py 的改动（新增目标形状如 open:<path>）不换掉 notifyd.service 的单元定义，
+  # systemd 不会重启它；而 Python 在启动时已 import 旧模块，不重启就一直是旧行为。
+  # 每次 switch 后按需重启，别让新点击行为要等下次登录才生效。
+  home.activation.notifyJumpRestartAfterSwitch =
+    lib.hm.dag.entryAfter [ "reloadSystemd" ] ''
+      if ${pkgs.systemd}/bin/systemctl --user is-active --quiet notify-jumpd.service; then
+        ${pkgs.systemd}/bin/systemctl --user restart notify-jumpd.service || true
+      fi
+    '';
 }
