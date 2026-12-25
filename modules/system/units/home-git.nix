@@ -43,6 +43,8 @@
         ".env"
         "result"
         "result-*"
+        # 每个仓库的 target 是指向 ~/.cache/cargo/target/<name> 的符号链接
+        "target"
       ];
     };
 
