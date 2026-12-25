@@ -200,4 +200,31 @@ EOF
     '';
     wantedBy = [ "default.target" ];
   };
+
+  # —— target/ 收成符号链接（~/.cache/cargo/target/<name>）的定时清扫 ——
+  # cargo 默认把产物写到 Cargo.toml 旁：新项目（cargo new）第一次构建会在仓内长出真
+  # target/，cargo clean 会删掉符号链接本身，手工删缓存子目录会留下悬空链接（cargo
+  # 报 Not a directory）。清扫把三种情况修回符号链接；有 rust 进程在跑时跳过整轮。
+  systemd.user.services.cargo-target-sweep = {
+    description = "Keep Rust workspace target/ a symlink into ~/.cache/cargo/target";
+    path = [ pkgs.python3 pkgs.git ];
+    serviceConfig = {
+      Type = "oneshot";
+      Nice = 10;
+      TimeoutStartSec = "10m";
+    };
+    script = ''
+      exec ${pkgs.python3}/bin/python3 ${../assets/cargo-target-sweep.py}
+    '';
+  };
+
+  systemd.user.timers.cargo-target-sweep = {
+    description = "Hourly sweep of Rust target/ symlinks";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "hourly";
+      Persistent = true;
+      RandomizedDelaySec = "5m";
+    };
+  };
 }
