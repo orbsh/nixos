@@ -107,7 +107,8 @@ def tail_lines(path, n):
 
 
 def write_report(report_dir, stamp, host, status, started, elapsed, old_system,
-                 new_system, lock_changed, closure_diff, log_tail, log_path):
+                 new_system, lock_changed, closure_diff, log_tail, log_path,
+                 skipped_update=False):
     path = os.path.join(report_dir, stamp + ".md")
     lines = [
         "# NixOS 自动构建报告",
@@ -123,7 +124,9 @@ def write_report(report_dir, stamp, host, status, started, elapsed, old_system,
 
     if status == "ok":
         lines += ["## flake 输入变化", ""]
-        if lock_changed:
+        if skipped_update:
+            lines += ["已跳过输入更新（只按当前 `flake.lock` 构建）。", ""]
+        elif lock_changed:
             lines += ["| 输入 | 旧 | 新 |", "| --- | --- | --- |"]
             for name, old, new in lock_changed:
                 lines.append("| %s | %s | %s |" % (name, old, new))
@@ -197,6 +200,8 @@ def main(argv):
     ap.add_argument("--result-link", default="result")
     ap.add_argument("--notify-bin", default="")
     ap.add_argument("--timeout", type=int, default=3 * 3600)
+    ap.add_argument("--skip-update", action="store_true",
+                    help="不要运行 nix flake update，只按当前 flake.lock 构建")
     args = ap.parse_args(argv)
 
     os.makedirs(args.report_dir, exist_ok=True)
@@ -223,9 +228,10 @@ def main(argv):
 
     try:
         with open(log_path, "w", encoding="utf-8") as log_fh:
-            rc = run_logged([NIX, "flake", "update"], log_fh, args.repo, env)
-            if rc != 0:
-                status = "failed"
+            if not args.skip_update:
+                rc = run_logged([NIX, "flake", "update"], log_fh, args.repo, env)
+                if rc != 0:
+                    status = "failed"
             lock_after = read_lock(lock_path)
             lock_changed = changed_inputs(lock_before, lock_after)
 
@@ -256,7 +262,7 @@ def main(argv):
 
     report = write_report(args.report_dir, stamp, args.host, status, started, elapsed,
                           old_system, new_system, lock_changed, closure_diff,
-                          log_tail, log_path)
+                          log_tail, log_path, skipped_update=args.skip_update)
     log_line("report: %s" % report)
 
     config_changed = bool(old_system and new_system and old_system != new_system)

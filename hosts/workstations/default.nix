@@ -56,6 +56,7 @@
     # flake 属性名由 builder 注入的 systemName 给出，不用手写
     nix.autoBuild.enable = true;
     nix.autoBuild.dates = "09:00";
+    nix.autoBuild.update = false; # 只按当前 flake.lock 构建，不跑 nix flake update
   };
   # 成员 1：Alice
   "team-alice" = {

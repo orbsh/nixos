@@ -43,6 +43,12 @@ in {
       description = "systemd OnCalendar 表达式。";
     };
 
+    update = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "先运行 nix flake update 再构建；false = 只按当前 flake.lock 构建。";
+    };
+
     reportDir = lib.mkOption {
       type = lib.types.str;
       default = "/home/${user}/.local/state/nixos-auto-build";
@@ -52,7 +58,9 @@ in {
 
   config = lib.mkIf cfg.enable {
     systemd.services.nixos-auto-build = {
-      description = "Update flake inputs, build NixOS config, write report (no switch)";
+      description = if cfg.update
+        then "Update flake inputs, build NixOS config, write report (no switch)"
+        else "Build NixOS config from current flake.lock, write report (no switch)";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
       path = with pkgs; [ nix nh git coreutils python3 ];
@@ -69,7 +77,7 @@ in {
           --repo ${lib.escapeShellArg cfg.repoDir} \
           --host ${lib.escapeShellArg systemName} \
           --report-dir ${lib.escapeShellArg cfg.reportDir} \
-          --notify-bin ${lib.escapeShellArg "/etc/profiles/per-user/${cfg.runAs}/bin/notify-send"}
+          --notify-bin ${lib.escapeShellArg "/etc/profiles/per-user/${cfg.runAs}/bin/notify-send"}${lib.optionalString (!cfg.update) " --skip-update"}
       '';
     };
 
