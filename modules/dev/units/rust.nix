@@ -1,4 +1,4 @@
-{ pkgs, inputs, ... }:
+{ pkgs, inputs, user, ... }:
 let
   prebuilt = import ../../../libs/prebuilt.nix { inherit pkgs; lib = pkgs.lib; };
   # —— crate 预热清单：源于 ~/data/docker.io/xy/hub.yaml 的 stacks:rust ——
@@ -199,5 +199,35 @@ EOF
       cargo fetch
     '';
     wantedBy = [ "default.target" ];
+  };
+
+  # —— 每天 12:00 用 cargo-gc 清理各仓 target/ 的旧版本产物与未被任何 Cargo.lock 引用的 cargo 缓存 ——
+  # 工具不在 nix store 里：源码 ~/tools/cargo-gc，cargo install --path . 装到 ~/.cargo/bin/cargo-gc。
+  # 有 rust 进程（cargo/rustc/...）在跑时跳过本轮，免得和正在进行的构建抢文件。
+  # 手动触发：systemctl --user start cargo-gc（只看不删：直接跑 cargo-gc）。
+  systemd.user.services.cargo-gc = {
+    description = "Prune stale Rust build artifacts and cargo caches (cargo-gc --apply)";
+    path = [ pkgs.procps ];
+    serviceConfig = {
+      Type = "oneshot";
+      Nice = 10;
+      TimeoutStartSec = "30m";
+    };
+    script = ''
+      if pgrep -x cargo >/dev/null || pgrep -x rustc >/dev/null || pgrep -x rustdoc >/dev/null || pgrep -x clippy-driver >/dev/null; then
+        echo "cargo/rustc running — skipped"
+        exit 0
+      fi
+      exec /home/${user}/.cargo/bin/cargo-gc --apply
+    '';
+  };
+
+  systemd.user.timers.cargo-gc = {
+    description = "Daily cargo-gc at noon";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*-*-* 12:00:00";
+      Persistent = true;
+    };
   };
 }
