@@ -40,6 +40,52 @@ let
     printf '%s\n' "$msg" | ${pkgs.wl-clipboard}/bin/wl-copy
   '';
 
+  # 录屏开关（Mod+Shift+R）：按一次开录，再按一次停止并收尾。
+  # wl-screenrec 走 GPU 零拷贝硬编（本机 AMD → VAAPI）；SIGINT 是它的正常停止信号，
+  # 收到后写完 mp4 的 moov 再退，所以要等它退出后才报「已保存」。
+  # 要录系统声音就在命令行加 `--audio --audio-device <sink 的 monitor 源>`
+  # （默认的 --audio 抓的是默认采集设备，也就是麦克风）。
+  recordToggle = pkgs.writeShellScriptBin "niri-record" ''
+    set -u
+    state="''${XDG_RUNTIME_DIR:-/tmp}/niri-record.state"
+    outdir="$HOME/Videos/Screencasts"
+    notify() { ${pkgs.libnotify}/bin/notify-send -t 3000 "$@" 2>/dev/null || true; }
+
+    if [ -f "$state" ]; then
+      { read -r pid; read -r file; } < "$state"
+      rm -f "$state"
+      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        kill -INT "$pid" 2>/dev/null || true
+        i=0
+        while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 50 ]; do
+          ${pkgs.coreutils}/bin/sleep 0.1; i=$((i+1))
+        done
+        if kill -0 "$pid" 2>/dev/null; then
+          kill -TERM "$pid" 2>/dev/null || true
+          notify "录屏" "收尾超时，已强制停止：$file"
+        else
+          notify "录屏已保存" "$file"
+        fi
+      fi
+      exit 0
+    fi
+
+    ${pkgs.coreutils}/bin/mkdir -p "$outdir"
+    file="$outdir/Screencast_$(${pkgs.coreutils}/bin/date +%Y%m%d_%H%M%S).mp4"
+    log="''${XDG_RUNTIME_DIR:-/tmp}/niri-record.log"
+    # AMD 没有 low-power VAAPI 入口点：不加这句会先失败一次再回退（日志里一条警告），
+    # --low-power=off 直接走正常编码路径。
+    ${pkgs.wl-screenrec}/bin/wl-screenrec --low-power=off -f "$file" </dev/null >"$log" 2>&1 &
+    pid=$!
+    ${pkgs.coreutils}/bin/sleep 0.5
+    if ! kill -0 "$pid" 2>/dev/null; then
+      notify "录屏启动失败" "wl-screenrec 立即退出，见 $log"
+      exit 1
+    fi
+    printf '%s\n%s\n' "$pid" "$file" > "$state"
+    notify "正在录屏" "再按 Mod+Shift+R 停止 → $(${pkgs.coreutils}/bin/basename "$file")"
+  '';
+
   # 闲置守护：超时锁屏（Noctalia 锁屏 UI）→ 再熄屏 → 不插电时额外 suspend。
   swayidleStartup = pkgs.writeShellScript "swayidle-startup" ''
     export PATH=${pkgs.coreutils}/bin:${pkgs.findutils}/bin:/run/wrappers/bin:$PATH
@@ -70,7 +116,7 @@ in
     # slurp：屏幕两点测距；satty：gloss 的图片批注编辑器（gloss 的入口自己也带一份）。
     # 截图本身走 niri 内置（screenshot / screenshot-screen / screenshot-window），不再需要 grim。
     home.packages = [ pkgs.noctalia pkgs.swayidle pkgs.hyprpicker pkgs.xwayland-satellite
-                      measure pkgs.slurp pkgs.satty ];
+                      measure recordToggle pkgs.slurp pkgs.satty pkgs.wl-screenrec ];
 
     xdg.configFile."niri/config.kdl" = {
       source = ../../assets/niri/config.kdl;

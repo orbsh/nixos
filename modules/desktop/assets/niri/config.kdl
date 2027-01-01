@@ -179,6 +179,10 @@ binds {
     // 屏幕两点测距：从 A 拖到 B，算直线距离，复制到剪贴板（Win+Ctrl+S）
     Mod+Ctrl+S { spawn "niri-measure"; }
 
+    // 录屏开关：按一次开录（wl-screenrec，GPU 硬编，当前输出），再按一次停止，
+    // 文件落 ~/Videos/Screencasts/Screencast_<日期时间>.mp4；起停都有通知。
+    Mod+Shift+R { spawn "niri-record"; }
+
     // 窗口/列导航（hjkl）
     Mod+H { focus-column-left; }
     Mod+L { focus-column-right; }
