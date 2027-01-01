@@ -1,5 +1,5 @@
 # 桌面预设 · full（满配工作站）
-# = extra + apps-im + laptop + networkmanager + skiff
+# = extra + apps-im + laptop + networkmanager + skiff + isolated-display
 # walker 已于 2026-11-28 退出活跃树：启动器改用 Noctalia 内置 launcher，
 # 原模块与资产移到 modules/legacy/desktop/{units/walker.nix,assets/{walker,elephant}}（保留不删）。
 # 桌面子系统（cosmic/hyprland/quickshell/eww 及 DE→组件关联）统一由 de-session 引入，不在本层列明细。
@@ -11,6 +11,7 @@
     ./units/networkmanager.nix
     # ../legacy/desktop/units/walker.nix   # 已移入 legacy（启动器改 Noctalia）
     ./units/skiff.nix
+    ./units/isolated-display.nix
   ];
 
   # ── 可移动设备 ───────────────────────────────────────────
