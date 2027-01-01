@@ -11,8 +11,9 @@
 命令行给路径（`gloss 路径…`）走「文件」那条：交给 shell，不在编辑器里开。
 
 窗口几何由本脚本摆：niri 只在开窗时把它置为浮动，尺寸/位置从配置来，位置默认沿用
-上次关闭时的位置。再按一次快捷键：窗口没聚焦就聚焦；已经聚焦就按屏幕中线对称跳到
-下一处（垂直/水平中线交替，先跨哪条由配置定），不会叠出第二个。
+上次关闭时的位置——三类窗口（编辑文本 / 编辑图片 / shell）各记各的位置，互不相干。
+再按一次快捷键：窗口没聚焦就聚焦；已经聚焦就按屏幕中线对称跳到下一处（垂直/水平
+中线交替，先跨哪条由配置定），不会叠出第二个。
 """
 
 import fcntl
@@ -252,7 +253,7 @@ def track(window_id, fallback):
         time.sleep(TRACK_INTERVAL)
 
 
-def watch(cfg, argv, proc, wanted):
+def watch(cfg, argv, proc, kind, wanted):
     """等窗口出现 → 置浮动摆位置 → 盯到关窗 → 记下位置。窗口没出现返回 None（已提示）。"""
     window = niri.wait_window(cfg.app_id, proc.pid, APPEAR_TIMEOUT)
     if window is None:
@@ -263,8 +264,8 @@ def watch(cfg, argv, proc, wanted):
     # 尺寸交给程序自己（终端按内容算格数、satty 按图片算），niri 只负责浮动与位置。
     position = niri.place(window_id, None, None, wanted) or wanted
     # 先记下「这扇窗是我开的」：下次按快捷键时它还在就聚焦/换位，别叠第二个。
-    config.write_state(position, (window_id, window.get("app_id") or ""), cfg.centerline)
-    config.write_state(track(window_id, position) or position)
+    config.write_state(kind, position, (window_id, window.get("app_id") or ""), cfg.centerline)
+    config.write_state(kind, track(window_id, position) or position)
     return 0
 
 
@@ -282,7 +283,7 @@ def reflected(position, size, screen, axis):
     return (x, screen_height - y - height)
 
 
-def jump(cfg, window):
+def jump(cfg, window, kind):
     """已聚焦时再按激活键：对称跳跃换位避开遮挡。
 
     镜像结果不变（窗口中心正好在该中线上）时跳过这条中线，少做一次无用移动；
@@ -294,15 +295,16 @@ def jump(cfg, window):
     screen = niri.screen_size(window)
     if position is None or size is None or screen is None:
         return 0
-    _, _, centerline = config.read_state()
+    _, _, centerline = config.read_state().get(kind, (None, None, None))
     axis = centerline or cfg.centerline
     target = reflected(position, size, screen, axis)
     if target == position:
         axis = other_centerline(axis)
         target = reflected(position, size, screen, axis)
     landed = niri.place(window["id"], None, None, target)
-    config.write_state(landed or target, (window["id"], window.get("app_id") or ""),
-                       other_centerline(axis))
+    if kind is not None:  # 认不出是哪类窗（运行态丢了）就不写，关窗时跟踪的那份会记
+        config.write_state(kind, landed or target, (window["id"], window.get("app_id") or ""),
+                           other_centerline(axis))
     return 0
 
 
@@ -346,7 +348,7 @@ def edit_image(cfg, state_dir, image_path, wanted):
     output = annotated_path(cfg, image_path)
     argv = image_argv(cfg, image_path, output)
     proc = spawn(argv, state_dir)
-    if proc is None or watch(cfg, argv, proc, wanted) is None:
+    if proc is None or watch(cfg, argv, proc, "image", wanted) is None:
         return 1
     resize_output(cfg, output)
     return 0
@@ -358,7 +360,7 @@ def edit_text(cfg, state_dir, text, wanted):
     buffer_path.write_text(text)
     argv = terminal_argv(cfg, fit_lines(cfg, display_rows(text, cfg.columns))) + cfg.editor + [str(buffer_path)]
     proc = spawn(argv, state_dir)
-    if proc is None or watch(cfg, argv, proc, wanted) is None:
+    if proc is None or watch(cfg, argv, proc, "text", wanted) is None:
         return 1
     write_back(cfg.target, buffer_path)
     return 0
@@ -371,7 +373,7 @@ def open_shell(cfg, state_dir, paths, wanted, content=None):
     if init:
         argv += ["-e", init]
     proc = spawn(argv, state_dir)
-    if proc is None or watch(cfg, argv, proc, wanted) is None:
+    if proc is None or watch(cfg, argv, proc, "shell", wanted) is None:
         return 1
     return 0
 
@@ -391,22 +393,46 @@ def write_back(target, buffer_path):
     destination.write_text(text)
 
 
-def run(cfg, state_dir, paths, wanted):
+def wanted_position(cfg, slots, kind):
+    """这次要摆的位置：配置里写死的优先，否则沿用这一类窗口上次关闭时的位置。"""
+    if cfg.position is not None:
+        return cfg.position
+    return slots.get(kind, (None, None, None))[0]
+
+
+def run(cfg, state_dir, paths, slots):
     """分派：文件（命令行路径，或剪贴板里的 text/uri-list）→ shell；直接复制的内容
     按头部判——图片 → 批注，文本 → 编辑器，认不出来的 → shell 的 $clip。"""
     if not paths:
         paths = file_paths(cfg.source_files)
     if paths:
-        return open_shell(cfg, state_dir, paths, wanted)
+        return open_shell(cfg, state_dir, paths, wanted_position(cfg, slots, "shell"))
 
     kind, payload = clipboard_content(cfg, state_dir)
     if kind == "image":
-        return edit_image(cfg, state_dir, Path(payload), wanted)
+        return edit_image(cfg, state_dir, Path(payload), wanted_position(cfg, slots, "image"))
     if kind == "text":
-        return edit_text(cfg, state_dir, payload, wanted)
+        return edit_text(cfg, state_dir, payload, wanted_position(cfg, slots, "text"))
     if kind == "other":
-        return open_shell(cfg, state_dir, [], wanted, content=payload)
-    return edit_text(cfg, state_dir, "", wanted)      # 空剪贴板：给张空便签
+        return open_shell(cfg, state_dir, [], wanted_position(cfg, slots, "shell"), content=payload)
+    return edit_text(cfg, state_dir, "", wanted_position(cfg, slots, "text"))  # 空剪贴板：给张空便签
+
+
+def live_window(cfg, slots):
+    """已经开着的那扇 gloss 窗（连同它属于哪类）。两条线索：app-id 相同的窗口，
+    和各类记下的那扇窗（图片分支的 app-id 是编辑器自己的，只能靠 id 认）。"""
+    existing = niri.find(cfg.app_id)
+    if existing is None:
+        for kind, (_, window, _) in slots.items():
+            if window is None:
+                continue
+            found = niri.lookup(window[0])
+            if found is not None and found.get("app_id") == window[1]:
+                return found, kind
+        return None, None
+    kind = next((name for name, (_, window, _) in slots.items()
+                 if window is not None and window[0] == existing["id"]), None)
+    return existing, kind
 
 
 def main():
@@ -414,8 +440,7 @@ def main():
         cfg = config.load()
         state_dir = config.state_dir()
         paths = [os.path.abspath(os.path.expanduser(arg)) for arg in sys.argv[1:]]
-        saved_position, recorded, _ = config.read_state()
-        wanted = cfg.position or saved_position
+        slots = config.read_state()
         lock = os.open(state_dir / "lock", os.O_CREAT | os.O_RDWR, 0o600)
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -423,24 +448,19 @@ def main():
         except BlockingIOError:
             first = False  # 另一把正在开窗/盯着窗口
 
-        # 已经开着一个：没聚焦就拉到眼前，已经聚焦就对称换位。两条线索：app-id 相同的
-        # 窗口，和上次记下的那扇窗（图片分支的 app-id 是编辑器自己的，只能靠 id 认）。
-        # 进程可能已经早退（窗口是它拉起的，活得比它长），所以窗口本身就是判据，
-        # 锁只是串行化开局。指定了路径则照办——那是一次明确的「给我开这个」。
+        # 已经开着一个：没聚焦就拉到眼前，已经聚焦就对称换位。进程可能已经早退
+        # （窗口是它拉起的，活得比它长），所以窗口本身就是判据，锁只是串行化开局。
+        # 指定了路径则照办——那是一次明确的「给我开这个」。
         if not paths:
-            existing = niri.find(cfg.app_id)
-            if existing is None and recorded is not None:
-                window = niri.lookup(recorded[0])
-                if window is not None and window.get("app_id") == recorded[1]:
-                    existing = window
+            existing, kind = live_window(cfg, slots)
             if existing is not None:
                 if existing.get("is_focused"):
-                    return jump(cfg, existing)
+                    return jump(cfg, existing, kind)
                 niri.focus(existing["id"])
                 return 0
         if not first:
             return 0
-        return run(cfg, state_dir, paths, wanted)
+        return run(cfg, state_dir, paths, slots)
     except (config.ConfigError, niri.NiriError) as exc:
         notify(str(exc))
         return 1

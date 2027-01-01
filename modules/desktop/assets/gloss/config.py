@@ -1,8 +1,8 @@
 """gloss 的配置与运行态。
 
 配置：~/.config/gloss/config.kdl（本仓生成，硬件无关的那部分只有用户自己会改）
-运行态：$XDG_STATE_HOME/gloss/state.kdl（上次窗口位置 + 当前窗口 id + 下次换位跨哪条
-中线，自动生成）
+运行态：$XDG_STATE_HOME/gloss/state.kdl（按窗口类型分开记：各自的上次位置 + 当前窗口
+id + 下次换位跨哪条中线，自动生成）
 
 配置写错要立刻炸：一个被静默忽略的键，等于用户以为自己改了行为而其实没有。
 """
@@ -18,6 +18,9 @@ import kdl
 KNOWN_KEYS = ("app-id editor terminal source source-files source-types source-type "
               "image-types image-editor image-format image-resize shell shell-variable "
               "target size position centerline")
+
+# 开窗的三类：编辑文本、编辑图片、shell。运行态里的位置按这个分开记。
+TYPES = ("text", "image", "shell")
 
 DEFAULTS = {
     "app-id": "gloss",
@@ -196,49 +199,62 @@ def state_dir():
 
 
 def read_state():
-    """上次的现场：（窗口位置, (窗口 id, app_id), 下次换位跨哪条中线）。缺失/损坏一律当没有。
+    """上次的现场：{类型: (窗口位置, (窗口 id, app_id), 下次换位跨哪条中线)}，类型见 TYPES。
 
-    记窗口 id 是为了「再按一次快捷键聚焦那扇窗」——图片分支的窗口 app-id 是编辑器
-    自己的（satty 不是 gloss），只按 app-id 认不出来。id 会被会话复用，所以连 app-id
-    一起比对。
+    各类窗口各记各的：编辑文本与编辑图片的位置互不相干。记窗口 id 是为了「再按一次
+    快捷键聚焦那扇窗」——图片分支的窗口 app-id 是编辑器自己的（satty 不是 gloss），
+    只按 app-id 认不出来。id 会被会话复用，所以连 app-id 一起比对。缺失/损坏一律当没有。
     """
     path = state_dir() / "state.kdl"
-    position = None
-    window = None
-    centerline = None
+    slots = {}
     if path.exists():
         try:
             doc = kdl.parse(path.read_text())
         except (kdl.errors.ParseError, OSError):
-            return None, None, None
+            return {}
         for node in doc.nodes:
-            if node.name == "position":
-                found = {c.name: c.args[0] for c in node.nodes if c.args}
-                if "x" in found and "y" in found:
-                    position = (int(round(found["x"])), int(round(found["y"])))
-            elif node.name == "window" and len(node.args) == 2:
-                window = (int(node.args[0]), str(node.args[1]))
-            elif node.name == "centerline" and len(node.args) == 1:
-                axis = str(node.args[0])
-                if axis in ("vertical", "horizontal"):
-                    centerline = axis
-    return position, window, centerline
+            if node.name not in TYPES:
+                continue
+            position = None
+            window = None
+            centerline = None
+            for child in node.nodes:
+                if child.name == "position":
+                    found = {c.name: c.args[0] for c in child.nodes if c.args}
+                    if "x" in found and "y" in found:
+                        position = (int(round(found["x"])), int(round(found["y"])))
+                elif child.name == "window" and len(child.args) == 2:
+                    window = (int(child.args[0]), str(child.args[1]))
+                elif child.name == "centerline" and len(child.args) == 1:
+                    axis = str(child.args[0])
+                    if axis in ("vertical", "horizontal"):
+                        centerline = axis
+            slots[node.name] = (position, window, centerline)
+    return slots
 
 
-def write_state(position=None, window=None, centerline=None):
-    """整份重写：要记的只有窗口位置、「哪扇窗是我开的」和下次换位跨哪条中线。"""
+def write_state(kind, position=None, window=None, centerline=None):
+    """改写某一类的现场（其余各类原样保留）：窗口位置、「哪扇窗是我开的」和下次换位跨哪条中线。"""
+    slots = read_state()
+    slots[kind] = (position, window, centerline)
     lines = ["// gloss 运行态（自动生成，勿手改）"]
-    if window is not None:
-        lines.append(f"window {int(window[0])} {_kdl_string(window[1])}")
-    if position is not None:
-        lines += [
-            "position {",
-            f"    x {int(position[0])}",
-            f"    y {int(position[1])}",
-            "}",
-        ]
-    if centerline is not None:
-        lines.append(f"centerline {_kdl_string(centerline)}")
+    for name in TYPES:
+        spot, win, axis = slots.get(name, (None, None, None))
+        if spot is None and win is None and axis is None:
+            continue
+        lines.append(f"{name} {{")
+        if win is not None:
+            lines.append(f"    window {int(win[0])} {_kdl_string(win[1])}")
+        if spot is not None:
+            lines += [
+                "    position {",
+                f"        x {int(spot[0])}",
+                f"        y {int(spot[1])}",
+                "    }",
+            ]
+        if axis is not None:
+            lines.append(f"    centerline {_kdl_string(axis)}")
+        lines.append("}")
     target = state_dir() / "state.kdl"
     scratch = target.with_name("state.kdl.tmp")
     scratch.write_text("\n".join(lines) + "\n")
