@@ -43,7 +43,8 @@ let
   # 把 WAYLAND_DISPLAY 导入 user 管理器（组件服务才能拿到，避免各自扫 socket）
   envBootstrap = pkgs.writeShellScript "wayland-env-bootstrap" ''
     export PATH=${pkgs.coreutils}/bin:/run/wrappers/bin:$PATH
-    wl=$(find /run/user/$UID -maxdepth 1 -name 'wayland-*' -type s 2>/dev/null | head -n 1)
+    # 排除 niri 给沙箱客户端开的 wayland-N-restricted（缺 layer-shell/session-lock）
+    wl=$(find /run/user/$UID -maxdepth 1 -name 'wayland-*' ! -name 'wayland-*-restricted' -type s 2>/dev/null | head -n 1)
     [ -n "$wl" ] && systemctl --user set-environment WAYLAND_DISPLAY="$(basename "$wl")" XDG_RUNTIME_DIR="/run/user/$UID"
   '';
 in

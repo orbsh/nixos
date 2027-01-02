@@ -8,7 +8,8 @@ let
   noctaliaStartup = pkgs.writeShellScript "noctalia-startup" ''
     export PATH=${pkgs.coreutils}/bin:${pkgs.findutils}/bin:/run/wrappers/bin:$PATH
     if [ -z "$WAYLAND_DISPLAY" ]; then
-      wl=$(find /run/user/$UID -maxdepth 1 -name 'wayland-*' -type s 2>/dev/null | head -n 1)
+      # 排除 niri 给沙箱客户端开的 wayland-N-restricted（缺 layer-shell/session-lock）
+      wl=$(find /run/user/$UID -maxdepth 1 -name 'wayland-*' ! -name 'wayland-*-restricted' -type s 2>/dev/null | head -n 1)
       [ -n "$wl" ] && export WAYLAND_DISPLAY="$(basename "$wl")"
     fi
     exec ${pkgs.noctalia}/bin/noctalia
@@ -90,7 +91,8 @@ let
   swayidleStartup = pkgs.writeShellScript "swayidle-startup" ''
     export PATH=${pkgs.coreutils}/bin:${pkgs.findutils}/bin:/run/wrappers/bin:$PATH
     if [ -z "$WAYLAND_DISPLAY" ]; then
-      wl=$(find /run/user/$UID -maxdepth 1 -name 'wayland-*' -type s 2>/dev/null | head -n 1)
+      # 排除 niri 给沙箱客户端开的 wayland-N-restricted（缺 layer-shell/session-lock）
+      wl=$(find /run/user/$UID -maxdepth 1 -name 'wayland-*' ! -name 'wayland-*-restricted' -type s 2>/dev/null | head -n 1)
       [ -n "$wl" ] && export WAYLAND_DISPLAY="$(basename "$wl")"
     fi
     # swayidle 由 niri 会话拉起时已带 NIRI_SOCKET；这里按 same 惯例回退推导
