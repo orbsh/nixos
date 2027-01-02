@@ -7,6 +7,7 @@
       "wheel"
       "lp"
       "podman"
+      "networkmanager"
     ];
     openssh.authorizedKeys.keys = [ sshPublicKey ];
   };
