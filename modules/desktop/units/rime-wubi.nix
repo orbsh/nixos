@@ -1,8 +1,8 @@
 # Rime 五笔输入层：wubi86（极简 86 五笔，带拼音反查）。
 # 依赖 rime-base（公共 assets 与 schemas 聚合由 base 承载）。
-# 主场景「五笔为主、拼音兜底」：wubi86_fg 为纯五笔，wubi86_fg_pinyin
+# 主场景「双拼为主、五笔留切换项」：wubi86_fg 为纯五笔，wubi86_fg_pinyin
 # 为一键切五笔/拼音混合（不索引的字拼音反查）。
-# 用 lib.mkBefore 使五笔 schema 排在拼音之前（本机首选五笔）。
+# 用 lib.mkAfter 把五笔 schema 排在拼音之后（schema_list 第一个 = 默认方案，现为小鹤双拼）。
 { pkgs, lib, config, user, ... }:
 let
   cfg = config.rime.wubi;
@@ -63,8 +63,8 @@ in {
 
   config = lib.mkMerge [
     (lib.mkIf cfg.enable {
-      # 五笔在前：即使与拼音同时启用，wubi schema 也是默认首选
-      rime.schemas = lib.mkBefore [
+      # 五笔排在拼音之后：默认方案由 schema_list 首位（小鹤双拼）决定，五笔可 F4 切回
+      rime.schemas = lib.mkAfter [
         "wubi86_fg"
         "wubi86_fg_pinyin"
       ];

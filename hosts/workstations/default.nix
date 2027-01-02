@@ -34,7 +34,7 @@
       })
     ];
 
-    # orbit 主场景「五笔为主、拼音兜底」：启用 wubi86（带拼音反查）+ 保留 rime-ice 拼音
+    # orbit：「小鹤双拼」为默认方案，五笔留在切换列表（F4 切回）；启用 wubi86（带拼音反查）
     # 本地模式（localPath 优先于 src 默认远端地址）
     rime.wubi.enable = true;
     rime.wubi.localPath = "/home/${user}/data/rime-wubi";

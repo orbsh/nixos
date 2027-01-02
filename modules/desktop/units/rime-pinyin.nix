@@ -1,6 +1,6 @@
 # Rime 拼音输入层：rime-ice（雾凇拼音 + 小鹤双拼）+ 可选语言模型。
 # 依赖 rime-base（公共 assets 与 schemas 聚合由 base 承载）。
-# 默认注册 rime_ice + double_pinyin_flypy 两个 schema。
+# 默认注册 double_pinyin_flypy（小鹤双拼，默认首选）+ rime_ice 全拼（切换项）。
 { pkgs, lib, config, user, ... }:
 let
   prebuilt = import ../../../libs/prebuilt.nix { inherit pkgs lib; };
@@ -74,8 +74,8 @@ in {
           source = "${rimeIce}/share/rime-data/${builtins.baseNameOf d}";
         }))
       ];
-      # 拼音方案：雾凇 + 小鹤双拼
-      rime.schemas = [ "rime_ice" "double_pinyin_flypy" ];
+      # 拼音方案：小鹤双拼在前（schema_list 第一个 = 默认方案），全拼留作切换项
+      rime.schemas = [ "double_pinyin_flypy" "rime_ice" ];
     })
 
     (lib.mkIf (cfg.enable && octCfg.enable && wanxiangModel != null) {
